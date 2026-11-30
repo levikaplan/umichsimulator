@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Michigan Simulator</title>
+<meta name="description" content="A snowy, walkable 3D Ann Arbor campus built from OpenStreetMap. Bike the Diag, climb Burton Tower, catch The Game at the Big House.">
+<meta name="theme-color" content="#00274c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Work+Sans:wght@400;600&display=swap">
+<style>
+:root{
+  --navy:#00274c; --maize:#ffcb05; --ink:#f4f7fb; --glass:rgba(0,26,52,.78); --line:rgba(255,203,5,.55);
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+}
+:root[data-theme="dark"], :root[data-theme="light"]{ --navy:#00274c; }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --ink:#f4f7fb; } }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#c8d2dd;color:var(--ink);font-family:"Work Sans",system-ui,-apple-system,Segoe UI,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.hide{display:none!important}
+.H{font-family:Oswald,Impact,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.04em}
+
+/* ---------- title ---------- */
+#title{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;padding:calc(28px + var(--st)) calc(28px + var(--sr)) calc(34px + var(--sb)) calc(28px + var(--sl));
+  background:linear-gradient(90deg,rgba(0,24,48,.82) 0%,rgba(0,24,48,.45) 42%,rgba(0,24,48,0) 70%);transition:opacity .6s}
+#title.off{opacity:0;pointer-events:none}
+.card{max-width:440px;width:100%}
+.stripe{display:flex;gap:6px;margin-bottom:14px}.stripe i{display:block;height:6px;width:46px;background:var(--maize);transform:skewX(-24deg)}.stripe i:nth-child(2){background:#fff;width:22px}
+#title h1{margin:0;font-family:Oswald,Impact,sans-serif;font-weight:700;font-size:clamp(44px,9vw,88px);line-height:.88;text-transform:uppercase;font-style:italic;color:var(--maize);text-shadow:0 4px 0 var(--navy),0 10px 30px rgba(0,0,0,.35)}
+#title h1 span{display:block;color:#fff;font-size:.62em;letter-spacing:.08em}
+#title p.tag{margin:14px 0 22px;font-size:15px;line-height:1.45;max-width:360px;opacity:.92}
+.menu{display:grid;gap:10px;max-width:320px}
+.btn{appearance:none;border:0;cursor:pointer;font-family:Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.08em;font-size:18px;padding:13px 18px;border-radius:4px;
+  background:rgba(255,255,255,.1);color:#fff;border-left:5px solid var(--maize);text-align:left;transition:background .15s,transform .15s}
+.btn:hover{background:rgba(255,255,255,.2);transform:translateX(3px)}
+.btn.primary{background:var(--maize);color:var(--navy);border-left-color:#fff}
+.btn.primary:hover{background:#ffd83d}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+#loadwrap{height:4px;background:rgba(255,255,255,.2);margin:4px 0 18px;max-width:320px;overflow:hidden}
+#loadbar{height:100%;background:var(--maize);transform-origin:0 50%;transform:scaleX(0);transition:transform .3s}
+#loadnote{font-size:13px;opacity:.85;min-height:18px}
+#foot{position:fixed;right:calc(12px + var(--sr));bottom:calc(8px + var(--sb));font-size:11px;opacity:.85;z-index:21;color:#1a2a3a;text-shadow:0 0 6px rgba(255,255,255,.8);pointer-events:none}
+
+/* ---------- panels ---------- */
+.panel{position:fixed;z-index:30;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:4px solid var(--maize);border-radius:6px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+#custom{left:calc(16px + var(--sl));top:calc(16px + var(--st));bottom:calc(16px + var(--sb));width:min(330px,calc(100vw - 32px));overflow:auto}
+#custom h2,#pause h2,.panel h2{margin:0 0 12px;font-family:Oswald,Impact,sans-serif;text-transform:uppercase;font-size:22px;color:var(--maize);letter-spacing:.05em}
+.lab{font-size:11px;text-transform:uppercase;letter-spacing:.14em;opacity:.75;margin:14px 0 7px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;min-width:64px;padding:8px 10px;border-radius:4px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:600 13px "Work Sans",sans-serif;cursor:pointer}
+.seg button.on{background:var(--maize);color:var(--navy);border-color:var(--maize)}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw button{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
+.sw button.on{border-color:var(--maize);box-shadow:0 0 0 2px var(--navy),0 0 0 4px var(--maize)}
+input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);color:#fff;font:15px "Work Sans",sans-serif;-webkit-user-select:text;user-select:text}
+.row2{display:flex;gap:8px;margin-top:18px}.row2 .btn{flex:1;text-align:center;border-left:0}
+
+#pause{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}
+#pause .menu{max-width:none}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px;margin-top:6px}
+.keys b{font-family:Oswald,sans-serif;color:var(--maize);font-weight:500;white-space:nowrap}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#loc{position:absolute;left:calc(16px + var(--sl));top:calc(14px + var(--st));max-width:calc(100vw - 260px)}
+#loc .a{font-family:Oswald,Impact,sans-serif;font-size:clamp(18px,3vw,26px);text-transform:uppercase;color:#fff;text-shadow:0 2px 8px rgba(0,20,40,.55);line-height:1.05}
+#loc .b{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--navy);background:var(--maize);display:inline-block;padding:2px 7px;margin-top:5px;border-radius:2px;font-weight:600}
+#clock{position:absolute;right:calc(14px + var(--sr));top:calc(176px + var(--st));font-size:12px;letter-spacing:.12em;text-transform:uppercase;background:rgba(0,39,76,.7);padding:5px 11px;border-radius:20px;white-space:nowrap}
+#mini{position:absolute;right:calc(14px + var(--sr));top:calc(14px + var(--st));width:150px;height:150px;border-radius:50%;border:3px solid var(--maize);box-shadow:0 6px 20px rgba(0,0,0,.3);background:#dfe6ee;pointer-events:auto;cursor:pointer}
+#toast{position:absolute;left:50%;top:calc(64px + var(--st));transform:translateX(-50%);background:var(--navy);border-left:5px solid var(--maize);padding:10px 16px;border-radius:4px;font-size:15px;max-width:min(520px,90vw);opacity:0;transition:opacity .3s;text-align:left}
+#toast.on{opacity:1}
+#hint{position:absolute;left:50%;bottom:calc(26px + var(--sb));transform:translateX(-50%);font-size:14px;background:rgba(0,26,52,.75);padding:7px 14px;border-radius:4px;opacity:0;transition:opacity .2s;white-space:nowrap}
+#hint.on{opacity:1}
+#hint kbd{font-family:Oswald,sans-serif;background:var(--maize);color:var(--navy);padding:1px 7px;border-radius:3px;margin-right:6px}
+#dash{position:absolute;left:50%;top:calc(44px + var(--st));transform:translateX(-50%);font-family:Oswald,sans-serif;font-size:28px;color:var(--maize);text-shadow:0 2px 8px rgba(0,0,0,.5);text-align:center}
+#dash small{display:block;font-size:13px;color:#fff;letter-spacing:.1em}
+#pbtn{position:absolute;right:calc(176px + var(--sr));top:calc(14px + var(--st));pointer-events:auto;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,39,76,.75);color:#fff;font-size:18px;cursor:pointer}
+
+/* ---------- map ---------- */
+#map{position:fixed;inset:0;z-index:25;background:#e9eef3}
+#mapc{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#maplist{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st));width:240px;max-height:calc(100% - 24px - var(--st) - var(--sb));overflow:auto;padding:14px}
+#maplist .btn{font-size:14px;padding:8px 12px;width:100%;margin-bottom:6px}
+#mapclose{position:absolute;right:calc(14px + var(--sr));top:calc(14px + var(--st));z-index:2}
+#maptip{position:absolute;right:calc(14px + var(--sr));bottom:calc(14px + var(--sb));background:var(--glass);padding:8px 12px;border-radius:4px;font-size:12px}
+@media (max-width:640px), (max-height:500px){ #maplist{top:auto;bottom:calc(10px + var(--sb));width:auto;right:calc(10px + var(--sr));max-height:34vh} #maptip{display:none} }
+
+/* ---------- touch ---------- */
+#touch{position:fixed;inset:0;z-index:11;pointer-events:none}
+#stick{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,39,76,.25);display:none;transform:translate(-50%,-50%)}
+#stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(255,203,5,.85)}
+.tb{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(0,39,76,.6);color:#fff;font:600 12px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.05em}
+.tb.on{background:var(--maize);color:var(--navy)}
+#tJump{right:calc(24px + var(--sr));bottom:calc(30px + var(--sb));width:78px;height:78px;font-size:14px}
+#tRun{right:calc(112px + var(--sr));bottom:calc(24px + var(--sb))}
+#tAct{right:calc(30px + var(--sr));bottom:calc(122px + var(--sb))}
+#tBike{right:calc(112px + var(--sr));bottom:calc(98px + var(--sb))}
+#tView{right:calc(186px + var(--sr));bottom:calc(24px + var(--sb));width:52px;height:52px;font-size:11px}
+@media (max-height:500px){ #title h1{font-size:40px} #title p.tag{display:none} .menu{gap:7px} .btn{padding:10px 16px;font-size:16px} #title{align-items:center} }
+@media (max-width:640px), (max-height:500px){ #mini{width:110px;height:110px} #pbtn{right:calc(134px + var(--sr))} #clock{top:calc(132px + var(--st));font-size:10px} #loc{max-width:46vw} }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+
+<div id="title">
+  <div class="card">
+    <div class="stripe"><i></i><i></i><i></i></div>
+    <h1>Michigan<span>Simulator</span></h1>
+    <p class="tag">Ann Arbor in the snow, block by block from OpenStreetMap. Walk or bike from North Campus to the Big House, climb Burton Tower, and catch The Game.</p>
+    <div id="loadwrap"><div id="loadbar"></div></div>
+    <div id="loadnote">Loading campus…</div>
+    <div class="menu hide" id="mainmenu">
+      <button class="btn primary" id="bPlay">Play</button>
+      <button class="btn" id="bCustom">Customize character</button>
+      <button class="btn" id="bHow">How to play</button>
+    </div>
+  </div>
+</div>
+<div id="foot">© OpenStreetMap contributors · Fan project, not affiliated with the University of Michigan</div>
+
+<div id="hud" class="hide">
+  <div id="loc"><div class="a" id="locA">The Diag</div><div class="b" id="locB">Central Campus</div></div>
+  <div id="clock"></div>
+  <canvas id="mini" width="300" height="300"></canvas>
+  <button id="pbtn" title="Menu">☰</button>
+  <div id="dash" class="hide"></div>
+  <div id="toast"></div>
+  <div id="hint"></div>
+</div>
+
+<div id="touch" class="hide">
+  <div id="stick"><i></i></div>
+  <button class="tb" id="tJump">Jump</button>
+  <button class="tb" id="tRun">Run</button>
+  <button class="tb" id="tAct">Use</button>
+  <button class="tb" id="tBike">Bike</button>
+  <button class="tb" id="tView">View</button>
+</div>
+
+<div id="custom" class="panel hide">
+  <h2>Your character</h2>
+  <div class="lab">Name</div>
+  <input type="text" id="cName" maxlength="18" placeholder="Wolverine">
+  <div class="lab">Build</div><div class="seg" id="cBuild"></div>
+  <div class="lab">Skin</div><div class="sw" id="cSkin"></div>
+  <div class="lab">Hair</div><div class="seg" id="cHairS"></div>
+  <div class="sw" id="cHair" style="margin-top:8px"></div>
+  <div class="lab">Coat</div><div class="sw" id="cCoat"></div>
+  <div class="lab">Pants</div><div class="sw" id="cPants"></div>
+  <div class="lab">Hat</div><div class="seg" id="cHat"></div>
+  <div class="lab">Scarf</div><div class="seg" id="cScarf"></div>
+  <div class="row2"><button class="btn" id="cRandom">Random</button><button class="btn primary" id="cDone">Done</button></div>
+</div>
+
+<div id="pause" class="panel hide">
+  <h2>Paused</h2>
+  <div class="menu">
+    <button class="btn primary" id="pResume">Resume</button>
+    <button class="btn" id="pMap">Campus map</button>
+    <button class="btn" id="pCustom">Customize character</button>
+    <button class="btn" id="pQuality">Graphics: High</button>
+    <button class="btn" id="pTitle">Main menu</button>
+  </div>
+  <div class="lab">Controls</div>
+  <div class="keys" id="keys">
+    <b>WASD / Arrows</b><span>Move</span>
+    <b>Shift</b><span>Run</span>
+    <b>Space</b><span>Jump, or hold against a wall to climb</span>
+    <b>B</b><span>Call your bike</span>
+    <b>E</b><span>Get on or off the bike, use things</span>
+    <b>M</b><span>Campus map</span>
+    <b>V</b><span>First person</span>
+    <b>Mouse drag / wheel</b><span>Look around / zoom</span>
+    <b>Esc</b><span>Pause</span>
+  </div>
+</div>
+
+<div id="map" class="hide">
+  <canvas id="mapc"></canvas>
+  <div id="maplist" class="panel"><h2>Go to</h2><div id="maplinks"></div></div>
+  <button class="btn primary" id="mapclose">Close map</button>
+  <div id="maptip">Drag to pan · wheel or pinch to zoom · tap a place to go there</div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
