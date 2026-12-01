@@ -1,0 +1,20 @@
+Audio used in Michigan Simulator (all from Wikimedia Commons, converted to MP3 and loudness-normalised)
+
+crowd_bed.mp3      "360703 eguobyte large-crowd-medium-distance-stereo.wav"  CC0
+                   https://commons.wikimedia.org/wiki/File:360703_eguobyte_large-crowd-medium-distance-stereo.wav
+cheer_big.mp3      "Arrowhead Stadium crowd noise.wav"  CC BY-SA 4.0 (see file page for author)
+                   https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium_crowd_noise.wav
+cheer_applause.mp3 "Fireworks end of act applause.ogg"  Public domain
+                   https://commons.wikimedia.org/wiki/File:Fireworks_end_of_act_applause.ogg
+cheer_hurray.mp3   "Hurray.ogg"  Public domain
+                   https://commons.wikimedia.org/wiki/File:Hurray.ogg
+carol_tannenbaum.mp3   "\"O Tannenbaum\".ogg"  Public domain
+                   https://commons.wikimedia.org/wiki/File:%22O_Tannenbaum%22.ogg
+carol_deck.mp3     "Deck the Halls (USAFB Concert Band) - abridged.ogg"  Public domain (US Air Force Band)
+                   https://commons.wikimedia.org/wiki/File:Deck_the_Halls_(USAFB_Concert_Band)_-_abridged.ogg
+carol_wish.mp3     "Anonimo - We Wish You a Merry Christmas.ogg"  Public domain
+                   https://commons.wikimedia.org/wiki/File:Anonimo_-_We_Wish_You_a_Merry_Christmas.ogg
+carol_wexford.mp3  "Anonimo - Wexford Carol.ogg"  Public domain
+                   https://commons.wikimedia.org/wiki/File:Anonimo_-_Wexford_Carol.ogg
+carol_army_tannen.mp3  "U.S. Army Band - O Tannenbaum.ogg"  Public domain (US Army Band)
+                   https://commons.wikimedia.org/wiki/File:U.S._Army_Band_-_O_Tannenbaum.ogg

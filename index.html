@@ -66,6 +66,11 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#mission{position:absolute;left:calc(16px + var(--sl));top:calc(78px + var(--st));max-width:215px;background:rgba(0,39,76,.82);border-left:4px solid var(--maize);padding:8px 12px;border-radius:4px;color:#fff;font-size:13px;line-height:1.35;pointer-events:none}
+#mission i{display:block;font-style:normal;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--maize);font-weight:600}
+#mission b{display:block;font-weight:600}
+#mission span{display:block;font-size:11px;opacity:.8}
+@media (max-width:640px){#mission{top:calc(70px + var(--st));font-size:12px;max-width:52vw}}
 #loc{position:absolute;left:calc(16px + var(--sl));top:calc(14px + var(--st));max-width:calc(100vw - 260px)}
 #loc .a{font-family:Oswald,Impact,sans-serif;font-size:clamp(18px,3vw,26px);text-transform:uppercase;color:#fff;text-shadow:0 2px 8px rgba(0,20,40,.55);line-height:1.05}
 #loc .b{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--navy);background:var(--maize);display:inline-block;padding:2px 7px;margin-top:5px;border-radius:2px;font-weight:600}
@@ -82,6 +87,8 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 #ff button#ffNext{background:rgba(255,255,255,.15);color:#fff}
 #ff.hide,#kbFF.hide{display:none}
 @media (max-width:640px), (max-height:500px){ #ff{top:calc(186px + var(--st));font-size:11px} #ff button{padding:5px 9px;font-size:11px} }
+#lookHint{position:absolute;left:50%;top:calc(132px + var(--st));transform:translateX(-50%);font-size:12px;background:rgba(0,26,52,.6);padding:5px 12px;border-radius:12px;pointer-events:none;white-space:nowrap}
+#lookHint.hide{display:none}
 #hint{position:absolute;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%);font-size:14px;background:rgba(0,26,52,.75);padding:7px 14px;border-radius:4px;opacity:0;transition:opacity .2s;white-space:nowrap}
 #hint.on{opacity:1}
 #hint kbd{font-family:Oswald,sans-serif;background:var(--maize);color:var(--navy);padding:1px 7px;border-radius:3px;margin-right:6px}
@@ -131,16 +138,18 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
     </div>
   </div>
 </div>
-<div id="foot">© OpenStreetMap contributors · USGS 3DEP LiDAR · USDA NAIP · Fan project, not affiliated with the University of Michigan</div>
+<div id="foot">© OpenStreetMap · USGS LiDAR · USDA NAIP · Audio: Wikimedia Commons (<a href="audio/CREDITS.txt" target="_blank" style="color:inherit">credits</a>) · Fan project, not affiliated with U-M</div>
 
 <div id="hud" class="hide">
   <div id="loc"><div class="a" id="locA">The Diag</div><div class="b" id="locB">Central Campus</div></div>
   <div id="clock"></div>
+  <div id="mission"></div>
   <canvas id="mini" width="300" height="300"></canvas>
   <button id="pbtn" title="Menu">☰</button>
   <div id="dash" class="hide"></div>
   <div id="toast"></div>
   <div id="hint"></div>
+  <div id="lookHint" class="hide">Click the game to look around with your mouse · Esc to free the cursor</div>
   <div id="ff" class="hide"><span id="ffLbl">4TH QTR</span><button id="ffSpd" title="Fast-forward (F)">⏩ 1×</button><button id="ffNext" title="Next play (N)">Next play ⏭</button></div>
   <div id="keybar" class="hide"><span><kbd>WASD</kbd>Move</span><span><kbd>Shift</kbd>Run</span><span><kbd>Space</kbd>Jump / climb</span><span><kbd>B</kbd>Bike</span><span><kbd>E</kbd>Ride / use</span><span><kbd>M</kbd>Map</span><span><kbd>V</kbd>First person</span><span><kbd>Esc</kbd>Menu</span><span><kbd>G</kbd>Celebrate</span><span id="kbFF" class="hide"><kbd>F</kbd>Fast-forward <kbd>N</kbd>Next play</span><span><kbd>H</kbd>Hide keys</span></div>
 </div>
@@ -177,11 +186,13 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
     <button class="btn" id="pMap">Campus map</button>
     <button class="btn" id="pCustom">Customize character</button>
     <button class="btn" id="pQuality">Graphics: High</button>
+    <button class="btn" id="pMusic">Holiday music: On</button>
     <button class="btn" id="pTitle">Main menu</button>
   </div>
   <div class="lab">Controls</div>
   <div class="keys" id="keys">
     <b>WASD / Arrows</b><span>Move</span>
+    <b>J</b><span>Skip to next mission</span>
     <b>Shift</b><span>Run</span>
     <b>Space</b><span>Jump, or hold against a wall to climb</span>
     <b>B</b><span>Call your bike. On the bike: W/S pedal and brake, A/D steer</span>
