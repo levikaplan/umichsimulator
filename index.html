@@ -50,6 +50,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #rockPanel{left:calc(16px + var(--sl));top:calc(16px + var(--st));bottom:calc(16px + var(--sb));width:min(360px,calc(100vw - 32px));overflow:auto}
 #rockCv{width:100%;aspect-ratio:1;border-radius:6px;background:#222;touch-action:none;cursor:crosshair;display:block;margin-bottom:10px}
 #rpText{margin-top:10px}
+#choice{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px))}
+#fader{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:50}#fader.on{opacity:1}
+#cash{position:absolute;right:calc(14px + var(--sr));top:calc(312px + var(--st));font:600 13px "Work Sans",sans-serif;background:rgba(0,39,76,.75);color:var(--maize);padding:4px 10px;border-radius:12px}
+@media (max-width:640px), (max-height:500px){#cash{top:calc(226px + var(--st))}}
 #custom{left:calc(16px + var(--sl));top:calc(16px + var(--st));bottom:calc(16px + var(--sb));width:min(330px,calc(100vw - 32px));overflow:auto}
 #custom h2,#pause h2,.panel h2{margin:0 0 12px;font-family:Oswald,Impact,sans-serif;text-transform:uppercase;font-size:22px;color:var(--maize);letter-spacing:.05em}
 .lab{font-size:11px;text-transform:uppercase;letter-spacing:.14em;opacity:.75;margin:14px 0 7px}
@@ -147,6 +151,7 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
   <div id="loc"><div class="a" id="locA">The Diag</div><div class="b" id="locB">Central Campus</div></div>
   <div id="clock"></div>
   <div id="mission"></div>
+  <div id="cash" title="Cash">$60</div>
   <canvas id="mini" width="300" height="300"></canvas>
   <button id="pbtn" title="Menu">☰</button>
   <div id="dash" class="hide"></div>
@@ -193,6 +198,9 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
   <div class="seg" style="margin-top:12px"><button id="rpCoat">Fresh coat (fill side)</button><button id="rpUndo">Undo</button></div>
   <button class="btn primary" id="rpDone" style="margin-top:12px;width:100%">Done</button>
 </div>
+<div id="choice" class="panel hide"><h2 id="choiceT"></h2><p id="choiceB" style="margin:0 0 14px;line-height:1.45"></p>
+  <div class="menu"><button class="btn" id="chLine">Get in line (free, about 30 s)</button><button class="btn primary" id="chSkip">Skip the line ($20)</button><button class="btn" id="chNo">Never mind</button></div></div>
+<div id="fader"></div>
 <div id="pause" class="panel hide">
   <h2>Paused</h2>
   <div class="menu">
