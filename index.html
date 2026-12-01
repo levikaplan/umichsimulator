@@ -159,6 +159,13 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 @keyframes ngIn{from{opacity:0;transform:translate(-50%,-44%)}to{opacity:1;transform:translate(-50%,-50%)}}
 .ngBadge{display:inline-block;background:#e0523a;color:#fff;font:700 13px Oswald,Impact,sans-serif;letter-spacing:.12em;padding:3px 9px;border-radius:4px;margin-bottom:8px;animation:ngPulse 1.4s ease-in-out infinite}
 @keyframes ngPulse{50%{transform:scale(1.08)}}
+#swingPad{position:absolute;right:calc(18px + var(--sr));top:calc(236px + var(--st));width:190px;background:rgba(0,26,52,.72);border:2px solid rgba(255,203,5,.7);border-radius:10px;pointer-events:auto;touch-action:none;user-select:none;z-index:7;cursor:crosshair;padding:6px 6px 4px}
+#swingPad canvas{display:block;width:100%;height:250px}
+body.golfing #cash,body.golfing #clock{display:none}
+.spT{font:700 13px Oswald,Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--maize);text-align:center}
+.spL{font-size:10px;color:#fff;opacity:.85;text-align:center;line-height:1.5}.spL i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
+@media (max-width:640px){#swingPad{width:140px;top:auto;bottom:calc(330px + var(--sb))}#swingPad canvas{height:180px}}
+@media (max-height:560px){#swingPad canvas{height:160px}}
 #golfPick{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:#fff}
 #golfPick select{font:15px "Work Sans",sans-serif;padding:7px 9px;border-radius:4px;margin-left:6px;max-width:100%}
 #golfCard{left:50%;top:50%;transform:translate(-50%,-50%);width:min(920px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:#fff}
@@ -243,7 +250,8 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
     <div class="shRow"><span>Club</span><button id="gUp" title="Longer club (W)">▲</button><b id="gClub"></b><button id="gDn" title="Shorter club (S)">▼</button></div>
     <div class="shRow"><span>Power</span><div class="shBar"><i id="gPowM"></i><b id="gNeed"></b></div></div>
     <div class="shBtns"><button id="gL">◀</button><button id="gSwing">Swing (Space)</button><button id="gR">▶</button><button id="gCardB">Card (C)</button><button id="gQuit">Quit</button></div>
-    <div class="shTip">A/D aim · W/S club · Space starts the swing, Space again sets power (white tick = power to reach the pin) · Q step away</div></div>
+    <div class="shTip">Swing with the mouse on the pad at right (or Space, Space) · A/D aim · W/S club · Q step away</div></div>
+  <div id="swingPad" class="hide"><div class="spT">Mouse swing</div><canvas></canvas><div class="spL"><i style="background:#4aa8ff"></i>in-to-out = draw <i style="background:#ff8a3d"></i>out-to-in = fade</div></div>
   <div id="dash" class="hide"></div>
   <div id="toast"></div>
   <div id="hint"></div>
@@ -349,6 +357,6 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
   <div id="maphover" class="hide"></div>
 </div>
 
-<script type="module" src="game.js?v=33"></script>
+<script type="module" src="game.js?v=34"></script>
 </body>
 </html>
