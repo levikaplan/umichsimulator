@@ -2468,11 +2468,12 @@ function buildRoss() { // Stephen M. Ross School of Business (2009): buff brick 
   const bh = findB('Blau Hall', 140, 420);
   if (bh >= 0) {
     const e = edgeOf(bh, 0), g = wallFrame(e), H = 20.5, W = e.L - 1;
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.55, H - 4), curtainWall(W * 0.55, H - 4, 0.5)); gl.position.set(W * 0.15, (H - 4) / 2 + 4, 0.25); g.add(gl);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.55, H - 4), curtainWall(W * 0.55, H - 4, 0.5)); gl.position.set(W * 0.15, (H - 4) / 2 + 4, 0.36); g.add(gl);
     const box = new THREE.Mesh(new THREE.BoxGeometry(W * 0.55 + 0.6, H - 3.6, 0.3), L(0xeef0f2)); box.position.set(W * 0.15, (H - 4) / 2 + 4, 0.1); g.add(box);
-    const lob = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.5, 3.4), glowMat(0xffe2b8)); lob.position.set(W * 0.15, 1.8, 0.26); g.add(lob);
-    const sign = textPanel(10, 0.9, 'JEFF T. BLAU HALL', 'rgba(0,0,0,0)', '#2c3440', '600 44px Oswald, Impact, sans-serif'); sign.material.transparent = true; sign.position.set(-W * 0.3, 3.4, 0.3); g.add(sign);
-    const ms = blockM(1.6, 0.12, MAIZE, NAVY); ms.position.set(-W * 0.3, 6, 0.3); g.add(ms);
+    const lob = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.5, 3.4), glowMat(0xffe2b8)); lob.position.set(W * 0.15, 1.8, 0.4); g.add(lob);
+    const sign = textPanel(10, 0.9, 'JEFF T. BLAU HALL', 'rgba(0,0,0,0)', '#2c3440', '600 44px Oswald, Impact, sans-serif'); sign.material.transparent = true; sign.position.set(-W * 0.3, 3.4, 0.42); g.add(sign);
+    const ms = blockM(1.6, 0.12, MAIZE, NAVY); ms.position.set(-W * 0.3, 6, 0.42); g.add(ms);
+    landmarks['Blau Hall'] = { x: e.px + e.nx * 14, z: e.pz + e.nz * 14, minor: true, nx: e.nx, nz: e.nz };
   }
 }
 function frontEdge(name, dx, dz, minL) { // the facade of a named building facing a direction: the outermost long edge that faces it
