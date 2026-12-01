@@ -944,9 +944,19 @@ function updateSnowballs(dt) {
 }
 function buildLurie() {
   const cx = 1814.6, cz = -1657.8;
-  stackTower(cx, cz, [[5.5, 0, 34], [4.2, 34, 44], [3.2, 44, 48.5], [1.6, 48.5, 50.5]], 0xc9cfd3, 'Lurie Tower', 'You climbed Lurie Tower on North Campus (165 ft).');
+  stackTower(cx, cz, [[5.5, 0, 34], [4.2, 34, 44], [3.2, 44, 48.5], [1.6, 48.5, 50.5]], 0xe2d9c6, 'Lurie Tower', 'You climbed Lurie Tower on North Campus (165 ft).');
   const dark = new THREE.MeshLambertMaterial({ color: 0x2e3540 });
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, sx = Math.sin(a), sz = Math.cos(a); const o = new THREE.Mesh(new THREE.PlaneGeometry(4, 6), dark); o.position.set(cx + sx * 4.22, 39, cz + sz * 4.22); o.rotation.y = a; scene.add(o); }
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, sx = Math.sin(a), sz = Math.cos(a); const o = new THREE.Mesh(new THREE.PlaneGeometry(4, 6), dark); o.position.set(cx + sx * 4.22, 39, cz + sz * 4.22); o.rotation.y = a; scene.add(o);
+    // from photos: buff stone shaft with tall slit windows between vertical ribs, louvred belfry, a metal pyramid cap
+    const fr = new THREE.Group(); fr.position.set(cx + sx * 5.5, 0, cz + sz * 5.5); fr.rotation.y = a; scene.add(fr);
+    const rib = new THREE.MeshLambertMaterial({ color: 0xd8cfbd }), slit = new THREE.MeshLambertMaterial({ color: 0x3a3f48 });
+    for (const x of [-4.4, -1.5, 1.5, 4.4]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.7, 33.5, 0.5), rib); r.position.set(x, 16.75, 0.25); fr.add(r); }
+    for (const x of [-2.95, 0, 2.95]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 14), slit); w.position.set(x, 21, 0.02); fr.add(w); }
+    for (let y = 2; y < 33; y += 3.4) { const j = new THREE.Mesh(new THREE.PlaneGeometry(11, 0.06), new THREE.MeshLambertMaterial({ color: 0xbab09c })); j.position.set(0, y, 0.015); fr.add(j); }
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.4), new THREE.MeshLambertMaterial({ color: 0x4a3a2a })); door.position.set(0, 1.7, 0.03); if (k === 0) fr.add(door);
+    for (let i = 0; i < 6; i++) { const lv = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.4), rib); lv.position.set(0, 36.3 + i * 0.95, -1.15); lv.rotation.x = 0.5; fr.add(lv); } }
+  const capM = new THREE.Mesh(new THREE.ConeGeometry(2.4, 6, 4), new THREE.MeshLambertMaterial({ color: 0x6f7a80 })); capM.rotation.y = Math.PI / 4; capM.position.set(cx, 50.5 + 3, cz); scene.add(capM);
+  const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), new THREE.MeshLambertMaterial({ color: 0xc9a227 })); fin.position.set(cx, 57.6, cz); scene.add(fin);
   landmarks['Lurie Tower'] = { x: cx + 8, z: cz + 6 };
 }
 let cube, cubeSpin = 0, rock, rockMat;
