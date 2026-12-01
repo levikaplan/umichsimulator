@@ -309,12 +309,13 @@ function buildGolf() {
   GOLF.ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffcb05, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false })); GOLF.ring.rotation.x = -Math.PI / 2; GOLF.ring.visible = false; scene.add(GOLF.ring);
   { const c = new THREE.Group(), L = c2 => new THREE.MeshLambertMaterial({ color: c2 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.55, 2.3), L(0xf2f2ee)); body.position.y = 0.6; c.add(body);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.5, 0.5), L(0x00274c)); seat.position.set(0, 1.05, -0.15); c.add(seat);
-    for (const sx of [-0.55, 0.55]) for (const sz of [-0.6, 0.75]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 5), L(0x333333)); p.position.set(sx, 1.5, sz); c.add(p); }
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 1.7), L(0x00274c)); roof.position.set(0, 2.1, 0.1); c.add(roof);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.5, 0.5), L(0x00274c)); seat.position.set(0, 0.98, -0.15); seat.scale.y = 0.5; c.add(seat);
+    const sback = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.7, 0.12), L(0x00274c)); sback.position.set(0, 1.45, -0.42); c.add(sback);
+    for (const sx of [-0.55, 0.55]) for (const sz of [-0.6, 0.75]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 5), L(0x333333)); p.position.set(sx, 1.75, sz); p.scale.y = 1.4; c.add(p); }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 1.7), L(0x00274c)); roof.position.set(0, 2.5, 0.1); c.add(roof);
     for (const sx of [-0.62, 0.62]) for (const sz of [-0.75, 0.75]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 12), L(0x111111)); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.22, sz); c.add(w); }
     const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 8), L(0xffcb05)); bag.position.set(0.3, 1.1, -0.85); bag.rotation.x = 0.3; c.add(bag);
-    const drv = makePerson({ ...look, hat: look.hat }); drv.userData.noIK = true; drv.position.set(-0.28, 0.75, -0.05); c.add(drv); GOLF.cartDriver = drv;
+    const drv = makePerson({ ...look, hat: look.hat }); drv.userData.noIK = true; drv.position.set(-0.28, 0.24, -0.15); c.add(drv); GOLF.cartDriver = drv; drv.userData.cur = false; animatePerson(drv, 0, 1, 'sit');
     c.visible = false; scene.add(c); GOLF.cart = c; }
   GOLF.inter = { x: 0, z: 0, r: 0, label: 'Address the ball', act: () => golfAddress() }; interactables.push(GOLF.inter);
   GOLF.play = { x: h1.tee[0] - Math.sin(Math.atan2(h1.path[1][0] - h1.tee[0], h1.path[1][1] - h1.tee[1])) * 4, z: h1.tee[1] - Math.cos(Math.atan2(h1.path[1][0] - h1.tee[0], h1.path[1][1] - h1.tee[1])) * 4, r: 4, label: 'Play the U-M Golf Course (18 holes)', act: () => golfChoice() }; interactables.push(GOLF.play);
@@ -351,7 +352,7 @@ function golfAddress(snap) {
   if (GOLF.mode === 'cart') { const a = GOLF.aim, b = GOLF.ball; GOLF.cart.position.set(b.x - Math.cos(a) * 3.2 - Math.sin(a) * 2, courseH(b.x, b.z), b.z + Math.sin(a) * 3.2 - Math.cos(a) * 2); GOLF.cart.rotation.y = a; GOLF.cartDriver.visible = false; }
   golfPlaceMe(); try { if (document.exitPointerLock && locked()) document.exitPointerLock(); } catch (e) {}
 }
-function golfPlaceMe() { const a = GOLF.aim, b = GOLF.ball, putt = GOLF.club === PUTTER, lx = Math.cos(a), lz = -Math.sin(a), st = putt ? 0.6 : GOLF.club <= 2 ? 0.92 : 0.82;
+function golfPlaceMe() { const a = GOLF.aim, b = GOLF.ball, putt = GOLF.club === PUTTER, lx = Math.cos(a), lz = -Math.sin(a), st = putt ? 0.46 : GOLF.club <= 2 ? 0.95 : 0.85;
   me.pos.set(b.x + lx * st - Math.sin(a) * 0.08, courseH(b.x, b.z), b.z + lz * st - Math.cos(a) * 0.08); me.vy = 0; me.heading = Math.atan2(-lx, -lz); cam.yaw = a + Math.PI; GOLF.hideMe = false;
   if (putt) { GOLF.cam = new THREE.Vector3(b.x + lx * 0.25, b.y - 0.05, b.z + lz * 0.25); cam.pitch = 0.26; cam.dist = Math.min(6, 3.4 + pinDist() * 0.1); }
   else { GOLF.cam = new THREE.Vector3(b.x + lx * 0.4, b.y + 0.45, b.z + lz * 0.4); cam.pitch = 0.14; cam.dist = 6.5; } cam.snap = true; }
@@ -397,7 +398,8 @@ function golfUpdate(dt) {
   slopeArrows(dt); golfPose(dt); if (GOLF.play) GOLF.play.r = GOLF.on ? 0 : 4; document.body.classList.toggle('golfing', GOLF.on);
   if (!GOLF.on) return;
   const h = GD.holes[GOLF.hole], b = GOLF.ball, [px, pz] = h.pin;
-  if (GOLF.phase !== 'holed') { GOLF.ballM.position.copy(b); GOLF.ballM.position.y = Math.max(b.y, courseH(b.x, b.z) + 0.25); }
+  { const small = GOLF.phase !== 'fly' || GOLF.lastPutt ? (GOLF.lie === 'green' || GOLF.club === PUTTER || GOLF.phase === 'holed') : false, tg = small ? 0.42 : 1, sc = GOLF.ballM.scale.x + (tg - GOLF.ballM.scale.x) * Math.min(1, dt * 8); GOLF.ballM.scale.setScalar(sc); GOLF.ballDrop = 0.11 * (1 - sc); }
+  if (GOLF.phase !== 'holed') { GOLF.ballM.position.copy(b); GOLF.ballM.position.y = Math.max(b.y, courseH(b.x, b.z) + 0.25) - GOLF.ballDrop; }
   GOLF.beacon.visible = GOLF.phase === 'walk'; GOLF.beacon.position.set(b.x, b.y + 15, b.z);
   GOLF.inter.x = b.x; GOLF.inter.z = b.z; GOLF.inter.r = GOLF.phase === 'walk' ? 3 : 0;
   if (GOLF.phase === 'walk' && !GOLF.drive) { const dd = Math.hypot(me.pos.x - b.x, me.pos.z - b.z); if (GOLF.away && dd > 4.5) GOLF.away = false;
@@ -423,7 +425,7 @@ function golfUpdate(dt) {
     const lx = b.x + Math.sin(GOLF.aim) * carry, lz = b.z + Math.cos(GOLF.aim) * carry; GOLF.ring.position.set(lx, courseH(lx, lz) + 0.22, lz); GOLF.ring.visible = !putt; GOLF.ring.scale.setScalar(Math.max(1, carry / 90));
     if (GOLF.sw) { GOLF.sw.t += dt * (putt ? 0.75 : 1); if (GOLF.sw.t > 2) { GOLF.sw = null; toast('You backed off. Press Space to start your swing again.', 2.5); } }
   }
-  if (GOLF.phase === 'holed' && GOLF.ballM.visible) { GOLF.sinkT += dt; const [qx, qz] = h.pin; GOLF.ballM.position.set(qx, courseH(qx, qz) + 0.25 - Math.min(0.35, GOLF.sinkT * 0.5), qz); if (GOLF.sinkT > 0.8) GOLF.ballM.visible = false; return; }
+  if (GOLF.phase === 'holed' && GOLF.ballM.visible) { GOLF.sinkT += dt; const [qx, qz] = h.pin; GOLF.ballM.position.set(qx, courseH(qx, qz) + 0.25 - (GOLF.ballDrop || 0) - Math.min(0.35, GOLF.sinkT * 0.5), qz); if (GOLF.sinkT > 0.8) GOLF.ballM.visible = false; return; }
   if (GOLF.phase === 'holed' && GOLF.nextT > 0 && state === 'golfcard') { GOLF.nextT -= dt; const nx = GOLF.nextIdx; const t2 = nx == null ? 'Finish the round ⟶' : `Next: Hole ${GD.holes[nx].n} · Par ${GD.holes[nx].par} ⟶  (${Math.ceil(GOLF.nextT)})`; if ($('#gcNext').textContent !== t2) $('#gcNext').textContent = t2; if (GOLF.nextT <= 0) golfNext(); return; }
   if (GOLF.phase === 'rest') { GOLF.restT -= dt; GOLF.cam = b.clone(); if (GOLF.restT <= 0) { GOLF.restDone = true; golfLanded(GOLF.restLie); } }
   if (GOLF.phase === 'fly' && GOLF.fly) {
@@ -431,8 +433,8 @@ function golfUpdate(dt) {
     if (F.stage === 'air') { const f = Math.min(1, F.t / F.T), cf = F.curve * f * f; b.set(F.from.x + Math.sin(F.a0) * F.dist * f + F.Rx * cf, F.from.y + (F.land.y - F.from.y) * f, F.from.z + Math.cos(F.a0) * F.dist * f + F.Rz * cf); b.y += Math.sin(f * Math.PI) * F.apex;
       if (GOLF.trail && GOLF.trailN < 200) { GOLF.trail.geometry.attributes.position.setXYZ(GOLF.trailN++, b.x, b.y, b.z); GOLF.trail.geometry.attributes.position.needsUpdate = true; GOLF.trail.geometry.setDrawRange(0, GOLF.trailN); } GOLF.cam = b.clone(); cam.dist = 9; cam.pitch = 0.12;
       if (f >= 1) { const lie = golfLie(F.land.x, F.land.z); if (lie === 'water' || lie === 'ob') return golfLanded(lie);
-        const ck = CLUBS[GOLF.club], iron = ck[2] >= 0.18; let rl = lie === 'green' ? F.roll * (iron ? 0.9 : 1.3) + 1 : lie === 'bunker' ? 0 : lie === 'rough' ? F.roll * 0.55 + 1 : F.roll * 1.15 + 2;
-        if (lie === 'green' && iron) { const gg = GD.greenF.find(f => pip(f, F.land.x, F.land.z)); if (gg) { let last = 0; for (let t = 0.5; t <= rl; t += 0.5) { if (pip(gg, F.land.x + Math.sin(F.a) * t, F.land.z + Math.cos(F.a) * t)) last = t; else break; } if (last < rl) rl = Math.max(0, last - 0.8); } }
+        const ck = CLUBS[GOLF.club], iron = ck[2] >= 0.18; let rl = lie === 'green' ? F.roll * (iron ? 1.15 : 1.4) + 2.2 : lie === 'bunker' ? 0 : lie === 'rough' ? F.roll * 0.55 + 1 : F.roll * 1.15 + 2;
+        if (lie === 'green' && iron) { const gg = GD.greenF.find(f => pip(f, F.land.x, F.land.z)); if (gg) { let last = 0; for (let t = 0.5; t <= rl; t += 0.5) { if (pip(gg, F.land.x + Math.sin(F.a) * t, F.land.z + Math.cos(F.a) * t)) last = t; else break; } if (last < rl) rl = Math.max(Math.min(rl, 1.5), last - 0.4); } }
         { const v0 = Math.sqrt(2 * (ROLLFR[lie] || 2) * Math.max(0, rl)); F.stage = 'roll'; F.t = 0; F.px = F.land.x; F.pz = F.land.z; F.vx = Math.sin(F.a) * v0; F.vz = Math.cos(F.a) * v0; }
         const ci = closestOnSeg(F.from.x, F.from.z, F.land.x, F.land.z, px, pz); if (Math.hypot(F.land.x - px, F.land.z - pz) < 0.12) { b.set(px, courseH(px, pz), pz); return golfHoled(); } } }
     else { let res = null; const n = 4, hh = dt / n;
@@ -1998,9 +2000,11 @@ function makePerson(o) {
 function poseFor(u, speed, dt, mode, k) {
   const P = { hl: 0, hr: 0, kl: 0, kr: 0, al: 0, ar: 0, sl: 0, sr: 0, el: -0.15, er: -0.15, lean: 0, dy: 0, roll: 0, pitch: 0 };
   if (mode === 'golf' || mode === 'putt') { const putt = mode === 'putt', amp = putt ? 0.32 : 1.95;
-    P.hl = P.hr = putt ? -0.18 : -0.28; P.kl = P.kr = putt ? 0.25 : 0.4; P.dy = putt ? -0.05 : -0.08; P.lean = putt ? 0.55 : 0.42;
-    P.al = P.ar = putt ? -0.62 : -0.5; P.el = P.er = -0.12; P.sl = -0.3 + k * amp; P.sr = 0.3 + k * amp;
-    if (!putt && k > 0.6) { P.lean = 0.42 - (k - 0.6) * 0.8; P.hr = -0.28 - (k - 0.6) * 0.6; P.kr = 0.4 + (k - 0.6) * 0.8; }
+    let lean = putt ? 0.8 : 0.62; const ft = !putt && k > 0.55 ? Math.min(1, (k - 0.55) / 0.45) : 0; lean -= ft * 0.42;
+    const th = 0.22 * (1 - ft * 0.5), sh = 0.05; // thigh tilt (knees ahead of hips) and shin tilt, both from vertical
+    P.lean = lean; P.hl = P.hr = -lean - th; P.kl = P.kr = th - sh; if (ft) { P.kr = th - sh + ft * 0.7; P.hr = -lean - th - ft * 0.15; }
+    P.bz = -(0.9 * Math.sin(lean) + 0.44 * Math.sin(th) + 0.42 * Math.sin(sh));
+    P.al = P.ar = -lean - (putt ? 0.12 : 0.2); P.el = P.er = -0.08; P.sl = -0.22 + k * amp; P.sr = 0.22 + k * amp;
     return P; }
   const ph = u.phase;
   if (mode === 'bike') { P.hl = -1.1 + Math.sin(ph) * 0.5; P.hr = -1.1 - Math.sin(ph) * 0.5; P.kl = 1.3 - Math.sin(ph) * 0.5; P.kr = 1.3 + Math.sin(ph) * 0.5; P.al = P.ar = -1.0; P.el = P.er = -0.3; P.lean = 0.25; return P; }
@@ -2010,6 +2014,7 @@ function poseFor(u, speed, dt, mode, k) {
   if (mode === 'stance2') { P.hl = P.hr = -0.75; P.kl = P.kr = 1.15; P.lean = 0.45; P.dy = -0.24; P.al = P.ar = -0.35; P.el = P.er = -0.6; P.sl = 0.15; P.sr = -0.15; return P; }
   if (mode === 'block') { const s = Math.sin(ph * 1.4) * 0.25; P.hl = -0.9 + s; P.hr = -0.9 - s; P.kl = P.kr = 1.2; P.lean = 0.55; P.dy = -0.22; P.al = P.ar = -1.35; P.el = P.er = -0.5; P.sl = 0.25; P.sr = -0.25; return P; }
   if (mode === 'down') { P.hl = P.hr = 0.1; P.kl = 0.2; P.kr = 0.5; P.al = -2.8; P.ar = -2.5; P.pitch = 1.48; P.dy = -0.05; return P; }
+  if (mode === 'sit') { P.hl = P.hr = -1.5; P.kl = P.kr = 1.45; P.al = P.ar = -1.0; P.el = P.er = -0.45; P.sl = -0.12; P.sr = 0.12; return P; }
   if (mode === 'sled') { P.hl = P.hr = -1.45; P.kl = P.kr = 0.25; P.dy = -0.6; P.al = P.ar = -0.7; P.el = P.er = -0.5; P.lean = -0.1; return P; }
   if (mode === 'kneel') { P.hl = -1.5; P.hr = 0.05; P.kl = 1.6; P.kr = 1.6; P.dy = -0.48; P.al = -0.4; P.ar = -0.4; P.el = P.er = -1.2; return P; }
   if (mode === 'throw') { // k: 0 = wind up, 1 = release
@@ -2049,8 +2054,8 @@ function animatePerson(p, speed, dt, mode, k) {
     if (Math.abs(corr) < 0.8) u.body.position.y = u.baseY + corr;
   }
   // a pitched-forward body lies on the ground: shift it so it doesn't sink
-  u.body.position.z += ((P.pitch ? -0.9 : 0) - u.body.position.z) * f;
-  u.body.rotation.y += ((mode === 'golf' ? (k || 0) * 0.85 : 0) - u.body.rotation.y) * f;
+  u.body.position.z += ((P.pitch ? -0.9 : P.bz || 0) - u.body.position.z) * f;
+  u.body.rotation.y += ((mode === 'golf' ? (k || 0) * 0.6 : 0) - u.body.rotation.y) * f;
 }
 function makeBike() {
   const g = new THREE.Group(); const L = c => new THREE.MeshLambertMaterial({ color: c });
