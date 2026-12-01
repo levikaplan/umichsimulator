@@ -76,11 +76,27 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
-#mission{position:absolute;left:calc(16px + var(--sl));top:calc(78px + var(--st));max-width:215px;background:rgba(0,39,76,.82);border-left:4px solid var(--maize);padding:8px 12px;border-radius:4px;color:#fff;font-size:13px;line-height:1.35;pointer-events:none}
+#mwrap{position:absolute;left:calc(16px + var(--sl));top:calc(78px + var(--st));max-width:215px;pointer-events:none}
+#todoBtn{pointer-events:auto;margin-top:6px;border:0;cursor:pointer;background:var(--maize);color:var(--navy);font:600 12px Oswald,Impact,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+#todoBtn:hover{background:#ffd83d}
+#mission{background:rgba(0,39,76,.82);border-left:4px solid var(--maize);padding:8px 12px;border-radius:4px;color:#fff;font-size:13px;line-height:1.35;pointer-events:none}
 #mission i{display:block;font-style:normal;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--maize);font-weight:600}
 #mission b{display:block;font-weight:600}
 #mission span{display:block;font-size:11px;opacity:.8}
-@media (max-width:640px){#mission{top:calc(70px + var(--st));font-size:12px;max-width:52vw}}
+@media (max-width:640px){#mwrap{top:calc(70px + var(--st));max-width:52vw}#mission{font-size:12px}}
+#todo{left:50%;top:50%;transform:translate(-50%,-50%);width:min(600px,calc(100vw - 24px));max-height:calc(100vh - 32px);display:flex;flex-direction:column;padding:16px}
+#todo .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+#todo .tabs button{flex:1;border:0;cursor:pointer;font:600 13px Oswald,Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:9px 8px;border-radius:4px;background:rgba(255,255,255,.1);color:#fff}
+#todo .tabs button.on{background:var(--maize);color:var(--navy)}
+#todoSum{font-size:12px;color:#fff;opacity:.75;margin:-4px 0 8px}
+#todoList{overflow:auto;flex:1;min-height:0;display:grid;gap:6px;padding-right:4px}
+.trow{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;background:rgba(255,255,255,.08);border-radius:5px;padding:8px 10px;border-left:3px solid transparent;color:#fff}
+.trow.done{border-left-color:#4cc27f}.trow.cur{border-left-color:var(--maize);background:rgba(255,203,5,.16)}
+.trow .ck{font-size:15px;text-align:center;color:#4cc27f;font-weight:700}.trow .ck.no{color:rgba(255,255,255,.3)}
+.trow b{display:block;font-size:14px;color:#fff}.trow span{display:block;font-size:12px;opacity:.75;line-height:1.3}
+.trow .go{border:0;cursor:pointer;background:var(--maize);color:var(--navy);font:600 12px Oswald,Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:8px 12px;border-radius:4px;white-space:nowrap}
+.trow .go:hover{background:#ffd83d}.trow .go:disabled{opacity:.35;cursor:default}
+#todo .foot{display:flex;gap:8px;margin-top:10px}#todo .foot .btn{flex:1;font-size:14px;padding:10px}
 #loc{position:absolute;left:calc(16px + var(--sl));top:calc(14px + var(--st));max-width:calc(100vw - 260px)}
 #loc .a{font-family:Oswald,Impact,sans-serif;font-size:clamp(18px,3vw,26px);text-transform:uppercase;color:#fff;text-shadow:0 2px 8px rgba(0,20,40,.55);line-height:1.05}
 #loc .b{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--navy);background:var(--maize);display:inline-block;padding:2px 7px;margin-top:5px;border-radius:2px;font-weight:600}
@@ -108,12 +124,16 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 
 /* ---------- map ---------- */
 #map{position:fixed;inset:0;z-index:25;background:#e9eef3}
-#mapc{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#mapc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+#maphover{position:absolute;z-index:3;pointer-events:none;background:var(--maize);color:var(--navy);font:600 13px "Work Sans",sans-serif;padding:5px 10px;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.3);white-space:nowrap;transform:translate(14px,-130%)}
+#leaveBtn{position:absolute;left:50%;top:calc(14px + var(--st));transform:translateX(-50%);pointer-events:auto;border:0;cursor:pointer;background:var(--maize);color:var(--navy);font:600 14px Oswald,Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:10px 18px;border-radius:24px;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}
+#leaveBtn:hover{background:#ffd83d}
+@media (max-width:640px){#leaveBtn{top:auto;bottom:calc(170px + var(--sb));font-size:13px;padding:9px 14px}}
 #maplist{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st));width:240px;max-height:calc(100% - 24px - var(--st) - var(--sb));overflow:auto;padding:14px}
 #maplist .btn{font-size:14px;padding:8px 12px;width:100%;margin-bottom:6px}
 #mapclose{position:absolute;right:calc(14px + var(--sr));top:calc(14px + var(--st));z-index:2}
-#maptip{position:absolute;right:calc(14px + var(--sr));bottom:calc(14px + var(--sb));background:var(--glass);padding:8px 12px;border-radius:4px;font-size:12px}
-@media (max-width:640px), (max-height:500px){ #maplist{top:auto;bottom:calc(10px + var(--sb));width:auto;right:calc(10px + var(--sr));max-height:34vh} #maptip{display:none} }
+#maptip{position:absolute;left:calc(132px + 50%);transform:translateX(-50%);bottom:calc(18px + var(--sb));background:var(--navy);color:#fff;border:2px solid var(--maize);padding:9px 16px;border-radius:24px;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}#maptip b{color:var(--maize)}
+@media (max-width:640px), (max-height:500px){ #maplist{top:auto;bottom:calc(10px + var(--sb));width:auto;right:calc(10px + var(--sr));max-height:34vh} #maptip{font-size:12px;left:50%;bottom:auto;top:calc(66px + var(--st));white-space:normal;width:max-content;max-width:90vw;text-align:center} }
 
 /* ---------- touch ---------- */
 #touch{position:fixed;inset:0;z-index:11;pointer-events:none}
@@ -165,16 +185,17 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
 <div id="hud" class="hide">
   <div id="loc"><div class="a" id="locA">The Diag</div><div class="b" id="locB">Central Campus</div></div>
   <div id="clock"></div>
-  <div id="mission"></div>
+  <div id="mwrap"><div id="mission"></div><button id="todoBtn" title="Everything you can do (L)">★ Things to do</button></div>
   <div id="cash" title="Cash">$60</div>
   <canvas id="mini" width="300" height="300"></canvas>
   <button id="pbtn" title="Menu">☰</button>
+  <button id="leaveBtn" class="hide">⟵ Leave</button>
   <div id="dash" class="hide"></div>
   <div id="toast"></div>
   <div id="hint"></div>
   <div id="lookHint" class="hide">Click the game to look around with your mouse · Esc to free the cursor</div>
   <div id="ff" class="hide"><span id="ffLbl">4TH QTR</span><button id="ffSpd" title="Fast-forward (F)">⏩ 1×</button><button id="ffNext" title="Next play (N)">Next play ⏭</button></div>
-  <div id="keybar" class="hide"><span><kbd>WASD</kbd>Move</span><span><kbd>Shift</kbd>Run</span><span><kbd>Space</kbd>Jump / climb</span><span><kbd>R</kbd>Web swing</span><span><kbd>T</kbd>Snowball</span><span><kbd>B</kbd>Bike</span><span><kbd>E</kbd>Ride / use</span><span><kbd>M</kbd>Map</span><span><kbd>V</kbd>First person</span><span><kbd>Esc</kbd>Menu</span><span><kbd>G</kbd>Celebrate</span><span id="kbFF" class="hide"><kbd>F</kbd>Fast-forward <kbd>N</kbd>Next play</span><span><kbd>H</kbd>Hide keys</span></div>
+  <div id="keybar" class="hide"><span><kbd>WASD</kbd>Move</span><span><kbd>Shift</kbd>Run</span><span><kbd>Space</kbd>Jump / climb</span><span><kbd>R</kbd>Web swing</span><span><kbd>T</kbd>Snowball</span><span><kbd>B</kbd>Bike</span><span><kbd>E</kbd>Ride / use</span><span><kbd>M</kbd>Map</span><span><kbd>L</kbd>Things to do</span><span><kbd>V</kbd>First person</span><span><kbd>Esc</kbd>Menu</span><span><kbd>G</kbd>Celebrate</span><span id="kbFF" class="hide"><kbd>F</kbd>Fast-forward <kbd>N</kbd>Next play</span><span><kbd>H</kbd>Hide keys</span></div>
 </div>
 
 <div id="touch" class="hide">
@@ -223,6 +244,7 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
   <div class="menu">
     <button class="btn primary" id="pResume">Resume</button>
     <button class="btn" id="pMap">Campus map</button>
+    <button class="btn" id="pTodo">Things to do</button>
     <button class="btn" id="pCustom">Customize character</button>
     <button class="btn" id="pQuality">Graphics: High</button>
     <button class="btn" id="pSound">Sound: Off</button>
@@ -238,19 +260,29 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
     <b>B</b><span>Call your bike. On the bike: W/S pedal and brake, A/D steer</span>
     <b>E</b><span>Get on or off the bike, use things</span>
     <b>M</b><span>Campus map</span>
+    <b>L</b><span>Things to do: every place and activity</span>
     <b>V</b><span>First person</span>
     <b>Mouse drag / wheel</b><span>Look around / zoom</span>
     <b>Esc</b><span>Pause</span>
   </div>
 </div>
 
-<div id="map" class="hide">
-  <canvas id="mapc"></canvas>
-  <div id="maplist" class="panel"><h2>Go to</h2><div id="maplinks"></div></div>
-  <button class="btn primary" id="mapclose">Close map</button>
-  <div id="maptip">Drag to pan · wheel or pinch to zoom · tap a place to go there</div>
+<div id="todo" class="panel hide">
+  <h2>Things to do</h2>
+  <div class="tabs"><button data-t="in" class="on">Go inside</button><button data-t="act">Activities</button><button data-t="mis">Missions</button></div>
+  <div id="todoSum"></div>
+  <div id="todoList"></div>
+  <div class="foot"><button class="btn primary" id="todoClose">Back to campus</button></div>
 </div>
 
-<script type="module" src="game.js?v=26"></script>
+<div id="map" class="hide">
+  <canvas id="mapc"></canvas>
+  <div id="maplist" class="panel"><h2>Travel to</h2><div id="maplinks"></div></div>
+  <button class="btn primary" id="mapclose">Close map</button>
+  <div id="maptip"><b>Click any place or name to go there</b> · drag to move the map · scroll or pinch to zoom</div>
+  <div id="maphover" class="hide"></div>
+</div>
+
+<script type="module" src="game.js?v=27"></script>
 </body>
 </html>

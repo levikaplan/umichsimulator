@@ -11,7 +11,9 @@ const store = {
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 // analytics (PostHog, loaded in index.html; silently does nothing if blocked)
 const track = (e, p) => { try { if (window.posthog && window.posthog.capture) window.posthog.capture(e, p || {}); } catch (_) {} };
-const act = name => track('activity', { name });
+const DID = new Set(store.get('mq.did', []));
+const markDid = k => { if (!DID.has(k)) { DID.add(k); store.set('mq.did', [...DID]); } };
+const act = name => { markDid(name); track('activity', { name }); };
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 let seed = 1337;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -2790,6 +2792,9 @@ function buildFeatured() {
   try { buildCrislerHoops(); } catch (e) { console.warn(e); }
   try { buildLiterati(); } catch (e) { console.warn(e); }
   try { buildStateTheatreInside(); } catch (e) { console.warn(e); }
+  try { buildHillInside(); } catch (e) { console.warn(e); }
+  try { buildUMMA(); } catch (e) { console.warn(e); }
+  try { buildPizzaHouse(); } catch (e) { console.warn(e); }
   for (const [re, fn] of FEATURED) for (const n in BIZ_AT) if (re.test(n)) { try { fn(BIZ_AT[n]); } catch (e) { console.warn(e); } }
   buildRicks();
 }
@@ -3113,20 +3118,37 @@ function buildCrislerHoops() { // Crisler Center: shoot free throws on the maize
   const at = openFront('Crisler Center'); if (!at) return;
   const W = 30, L = 40, H = 14;
   const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#00274c'; c.fillRect(0, 0, w, h); for (let y = 10; y < h; y += 8) for (let x = 0; x < w; x += 5) { c.fillStyle = Math.random() < 0.6 ? '#ffcb05' : '#2a4a7a'; c.fillRect(x, y, 3, 4); } });
-  const r = roomShell('Crisler Center', 4100, -3200, W, L, H, wt, 0xd9b07a, 0x1a1f26);
+  const r = roomShell('Crisler Center', 4100, -3200, W, L, H, wt, 0x0f2a48, 0x1a1f26);
   r.name = 'Crisler Center'; r.at = at; r.hemi = 0.8; r.amb = 0.14; r.spawn = [-5, 3, Math.PI / 2]; r.camDist = 2.8; r.camPitch = 0.22; r.hello = 'Crisler Center: Michigan vs. Ohio State, live! Watch courtside, or grab a seat. At a timeout you can shoot free throws (E at the scorer’s table).'; r.bye = 'Back outside by the Big House.';
   const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
-  const court = new THREE.Mesh(new THREE.PlaneGeometry(15, 28), new THREE.MeshLambertMaterial({ color: 0xe0b87e })); court.rotation.x = -Math.PI / 2; court.position.y = 0.07; g.add(court);
-  const key = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 5.8), lam(0x00274c)); key.rotation.x = -Math.PI / 2; key.position.set(0, 0.075, -14 + 2.9); g.add(key);
+  const courtTex = canvasTex(300, 560, (c, w, h) => { const m = 20; c.fillStyle = '#dcb37a'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 6) { c.fillStyle = `rgba(120,70,20,${0.04 + Math.random() * 0.06})`; c.fillRect(x, 0, 1, h); } for (let i = 0; i < 400; i++) { c.fillStyle = 'rgba(120,70,20,.08)'; c.fillRect(Math.floor(Math.random() * 50) * 6, Math.random() * h, 6, 1); }
+    c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.strokeRect(4, 4, w - 8, h - 8); c.beginPath(); c.moveTo(4, h / 2); c.lineTo(w - 4, h / 2); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 1.8 * m, 0, 7); c.stroke();
+    for (const e of [0, 1]) { const by = e ? h - 4 : 4, sg = e ? -1 : 1, hy = by + sg * 1.575 * m; c.fillStyle = '#00274c'; c.fillRect(w / 2 - 2.45 * m, e ? by - 5.8 * m : by, 4.9 * m, 5.8 * m); c.strokeRect(w / 2 - 2.45 * m, e ? by - 5.8 * m : by, 4.9 * m, 5.8 * m);
+      c.beginPath(); c.arc(w / 2, by + sg * 5.8 * m, 1.8 * m, e ? Math.PI : 0, e ? 2 * Math.PI : Math.PI); c.stroke();
+      const a = Math.acos(6.6 / 6.75); c.beginPath(); c.moveTo(w / 2 - 6.6 * m, by); c.lineTo(w / 2 - 6.6 * m, hy); if (!e) c.arc(w / 2, hy, 6.75 * m, Math.PI - a, a, true); else c.arc(w / 2, hy, 6.75 * m, Math.PI + a, -a); c.lineTo(w / 2 + 6.6 * m, by); c.stroke();
+      c.save(); c.translate(w / 2, by + sg * 9.5 * m); if (e) c.rotate(Math.PI); c.fillStyle = '#00274c'; c.font = '700 34px Oswald, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('MICHIGAN', 0, 0); c.restore(); } });
+  const court = new THREE.Mesh(new THREE.PlaneGeometry(15, 28), new THREE.MeshLambertMaterial({ map: courtTex })); court.rotation.x = -Math.PI / 2; court.position.y = 0.07; g.add(court);
+  const key = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 5.8), lam(0x00274c)); key.rotation.x = -Math.PI / 2; key.position.set(0, 0.075, -14 + 2.9);
   const cm = blockM(3, 0.01, MAIZE, null); cm.rotation.x = -Math.PI / 2; cm.position.set(0, 0.08, 0); g.add(cm);
   const pole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 0.3), lam(0x333333)); pole.position.set(0, 1.6, -15.2); g.add(pole);
   const bb = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.05, 0.05), lam(0xffffff)); bb.position.set(0, 3.4, -14.8); g.add(bb);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.02, 6, 20), lam(0xff6a00)); rim.rotation.x = Math.PI / 2; rim.position.set(0, 3.05, -14.45); g.add(rim);
   const RIM = new THREE.Vector3(0, 3.05, -14.45);
-  for (const sd of [-1, 1]) for (let row = 0; row < 8; row++) { const st = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, L - 4), lam(row % 2 ? 0x16263a : 0x1d3048)); st.position.set(sd * (9 + row * 0.8), 0.25 + row * 0.5, 0); g.add(st); }
-  const fans = quality === 'high' ? 40 : 20; for (let i = 0; i < fans; i++) { const p = makePerson({ ...randomLook(9950 + i), coat: hash(i) < 0.7 ? MAIZE : NAVY }); const sd = i % 2 ? 1 : -1, row = i % 8; p.position.set(sd * (9 + row * 0.8), 0.5 + row * 0.5, -16 + hash(i * 3) * 32); p.rotation.y = sd > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(p); r.people.push({ mesh: p, mode: 'celebrate', ph: Math.random() * 6 }); }
-  boxSolid(r, -W / 2, -L / 2, -8, L / 2, 4.5); boxSolid(r, 8, -L / 2, W / 2, L / 2, 4.5);
-  for (const z of [-10, 0, 10]) { const l = new THREE.PointLight(0xffffff, 16, 30, 1.4); l.position.set(0, H - 2, z); g.add(l); }
+  const crowdTex = canvasTex(512, 64, (c, w, h) => { c.fillStyle = '#14243a'; c.fillRect(0, 0, w, h); for (let x = 2; x < w; x += 8) { const maize = Math.random() < 0.72; c.fillStyle = maize ? '#ffcb05' : Math.random() < 0.5 ? '#00274c' : '#e8e8e8'; c.fillRect(x, 28 + Math.random() * 6, 6, 30); c.fillStyle = ['#f0c8a0', '#c68a62', '#8d5a3b', '#5a3a28', '#e0ac86'][Math.floor(Math.random() * 5)]; c.beginPath(); c.arc(x + 3, 22 + Math.random() * 4, 3.2, 0, 7); c.fill(); if (Math.random() < 0.15) { c.fillStyle = '#ffcb05'; c.fillRect(x + 4, 6, 2, 14); } } });
+  crowdTex.wrapS = THREE.RepeatWrapping; crowdTex.repeat.set(9, 1); const crowdM = new THREE.MeshLambertMaterial({ map: crowdTex }), stepM = lam(0x0f1c2c);
+  for (const sd of [-1, 1]) for (let row = 0; row < 8; row++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.55, L - 6), [stepM, stepM, stepM, stepM, stepM, stepM]); st.material[sd > 0 ? 1 : 0] = crowdM; st.position.set(sd * (8.6 + row * 0.8), 0.275 + row * 0.55, 0); g.add(st); }
+  { const endTex = crowdTex.clone(); endTex.needsUpdate = true; endTex.repeat.set(4, 1); const endM = new THREE.MeshLambertMaterial({ map: endTex });
+    for (let row = 0; row < 4; row++) { const st = new THREE.Mesh(new THREE.BoxGeometry(16, 0.55, 0.8), [stepM, stepM, stepM, stepM, endM, stepM]); st.position.set(0, 0.275 + row * 0.55, -17 - row * 0.8); g.add(st); } boxSolid(r, -8, -L / 2, 8, -16.6, 2.2); }
+  const BAN = [['BIG TEN', 'CHAMPIONS'], ['FINAL FOUR', ''], ['GO BLUE', ''], ['BIG TEN', 'TOURNAMENT'], ['MAIZE', 'RAGE'], ['HAIL TO THE', 'VICTORS']];
+  BAN.forEach(([a, b2], i) => { const t = canvasTex(128, 256, (c, w, h) => { c.fillStyle = i % 2 ? '#ffcb05' : '#00274c'; c.fillRect(0, 0, w, h); c.fillStyle = i % 2 ? '#00274c' : '#ffcb05'; c.fillRect(0, 0, w, 10); c.fillRect(0, h - 10, w, 10); c.font = '700 24px Oswald, Impact, sans-serif'; c.textAlign = 'center'; c.fillText(a, w / 2, 110); c.fillText(b2, w / 2, 142); c.font = '900 52px Oswald, Impact, sans-serif'; c.fillText('M', w / 2, 70); });
+    const bn = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.2), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })); const sd = i < 3 ? -1 : 1; bn.position.set(sd * (W / 2 - 0.3), H - 3, -10 + (i % 3) * 10); bn.rotation.y = sd > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(bn); });
+  { const ex = canvasTex(128, 48, (c, w, h) => { c.fillStyle = '#300'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff3030'; c.font = '700 34px Oswald, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('EXIT', w / 2, h / 2 + 2); });
+    const es = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.52), new THREE.MeshBasicMaterial({ map: ex, toneMapped: false })); es.position.set(0, 3.2, L / 2 - 0.08); es.rotation.y = Math.PI; g.add(es);
+    const tun = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.8), new THREE.MeshBasicMaterial({ color: 0x05080c })); tun.position.set(0, 1.4, L / 2 - 0.06); tun.rotation.y = Math.PI; g.add(tun); }
+  { const cs = lam(0xffcb05); for (const sd of [-1, 1]) for (let k = 0; k < 10; k++) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), lam(0x00274c)); ch.position.set(sd * 7.9, 0.25, -11 + k * 2.4); if (!(sd > 0 && k >= 5 && k <= 7)) g.add(ch); } }
+  const fans = quality === 'high' ? 40 : 20; for (let i = 0; i < fans; i++) { const p = makePerson({ ...randomLook(9950 + i), coat: hash(i) < 0.7 ? MAIZE : NAVY }); const sd = i % 2 ? 1 : -1, row = i % 8; p.position.set(sd * (8.6 + row * 0.8), 0.55 + row * 0.55, -16 + hash(i * 3) * 32); p.rotation.y = sd > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(p); r.people.push({ mesh: p, mode: 'celebrate', ph: Math.random() * 6 }); }
+  boxSolid(r, -W / 2, -L / 2, -8.2, L / 2, 4.5); boxSolid(r, 8.2, -L / 2, W / 2, L / 2, 4.5);
+  for (const z of [-10, 0, 10]) { const l = new THREE.PointLight(0xffffff, 22, 34, 1.3); l.position.set(0, H - 2, z); g.add(l); } for (const sd of [-1, 1]) { const l = new THREE.PointLight(0xfff2d8, 10, 24, 1.4); l.position.set(sd * 12, H - 3, 0); g.add(l); }
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), lam(0xd9661f)); ball.visible = false; g.add(ball);
   const shot = { on: false, t: 0, make: false, n: 0, made: 0, from: new THREE.Vector3() };
   // a live game: Michigan (navy/maize) vs Ohio State (white/scarlet), 5 on 5, full court
@@ -3160,7 +3182,8 @@ function buildCrislerHoops() { // Crisler Center: shoot free throws on the maize
   const table = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 5), lam(0x00274c)); table.position.set(7.4, 0.45, 4); g.add(table); boxSolid(r, 6.9, 1.5, 7.9, 6.5, 0.9);
   interactables.push({ x: r.x + 6.6, z: r.z + 4, r: 2, label: 'Ask the scorer’s table to shoot free throws at the timeout', act: () => { me.pos.set(r.x, 0, r.z - 14 + 5.8 + 0.6); me.heading = Math.PI; cam.yaw = 0; cam.snap = true; shot.session = true; toast('Timeout on the floor! Halftime-style challenge: make 6 of 10 (E to shoot).', 4); } });
   interactables.push({ x: r.x, z: r.z - 14 + 5.8 + 0.6, r: 1.8, label: 'Shoot a free throw', act: () => { if (!shot.session) return toast('Ask at the scorer’s table first (they’ll call a timeout).', 3); if (shot.on) return; shot.on = true; shot.t = 0; shot.make = Math.random() < 0.62; shot.from.set(me.pos.x - r.x, 2.2, me.pos.z - r.z); ball.visible = true; me.heading = Math.PI; me.emote = 'throw'; me.emoteT = 0.5; } });
-  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.5, r: 3, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x - 7.2, z: r.z - 2, r: 2, label: 'Join the Maize Rage student section', act: () => { me.pos.set(r.x - 14, 4.5, r.z - 2); me.vy = 0; me.heading = Math.PI / 2; cam.yaw = me.heading + Math.PI; cam.pitch = 0.3; cam.snap = true; r.wasFp = me.fp; me.fp = true; r.seated = true; me.emote = 'celebrate'; me.emoteT = 3; crowdCheer = 2; act('maize_rage'); toast('You squeeze into the Maize Rage. Everyone is in maize and nobody sits down. (Leave button up top to head out)', 5); } });
   interactables.push({ x: at.px + at.nx * 3, z: at.pz + at.nz * 3, r: 2.8, label: 'Go into Crisler Center (shoot hoops)', act: () => enterRoom(r) });
   landmarks['Crisler Center'] = { x: at.px + at.nx * 5, z: at.pz + at.nz * 5 };
 }
@@ -3184,6 +3207,101 @@ function buildLiterati() { // Literati Bookstore: shelves floor to ceiling, the 
   interactables.push({ x: r.x + W / 2 - 1.5, z: r.z - L / 2 + 2.4, r: 2, label: 'Type on the public typewriter', act: () => { const lines = ['"Go Blue. Also, I forgot my umbrella here last week."', '"Hail to the victors, and to whoever restocks the poetry shelf."', '"Ann Arbor in December: 24 degrees and still walking to class."']; toast('You type: ' + lines[Math.floor(Math.random() * lines.length)], 5); act('typewriter'); missionEvent('typewriter'); } });
   interactables.push({ x: r.x - W / 2 + 3.6, z: r.z + L / 2 - 3, r: 2.2, label: 'Buy a book ($18)', act: () => { if (cash < 18) return toast('Not enough cash.', 3); setCash(cash - 18); toast('You buy the staff pick. Bookmark included.', 3.5); } });
   interactables.push({ x: at.px + at.nx * 1.6 + at.nz * 1.8, z: at.pz + at.nz * 1.6 - at.nx * 1.8, r: 2.2, label: 'Go into Literati Bookstore', act: () => enterRoom(r) });
+}
+function buildHillInside() { // Hill Auditorium: cream hall, concentric arches over the stage, gold organ pipes, a symphony on stage
+  const at = FRONTS['Hill Auditorium']; if (!at) return;
+  const W = 28, L = 32, H = 12;
+  const wt = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#e9dcc0'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8c7a2'; for (let x = 0; x < w; x += 64) c.fillRect(x, 0, 8, h); c.fillStyle = '#c9a85a'; c.fillRect(0, 40, w, 5); c.fillRect(0, 200, w, 3); c.fillStyle = '#7a2a22'; c.fillRect(0, h - 26, w, 26); });
+  const r = roomShell('Hill Auditorium', 4300, -3200, W, L, H, wt, 0x7a2a22, 0xe8dcc0);
+  r.name = 'Hill Auditorium'; r.at = at; r.hemi = 0.6; r.amb = 0.02; r.spawn = [0, L / 2 - 2, Math.PI]; r.camDist = 4.2;
+  r.hello = 'Hill Auditorium. The University Symphony Orchestra is warming up. Find a seat.'; r.bye = 'Back out onto North University.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c }), sz = -L / 2 + 7;
+  const stage = new THREE.Mesh(new THREE.BoxGeometry(W - 4, 1.1, 7), lam(0x6a4426)); stage.position.set(0, 0.55, -L / 2 + 3.5); g.add(stage); boxSolid(r, -W / 2 + 2, -L / 2, W / 2 - 2, sz, 1.1);
+  for (let k = 0; k < 4; k++) { const a = new THREE.Mesh(new THREE.TorusGeometry(8.5 + k * 1.4, 0.28, 6, 40, Math.PI), lam(k % 2 ? 0xc9a85a : 0xf0e6cc)); a.position.set(0, 1.1, sz + 0.3 + k * 0.5); g.add(a); }
+  const pipeM = new THREE.MeshLambertMaterial({ color: 0xc9a24a, emissive: 0x3a2a08 });
+  for (let i = -11; i <= 11; i++) { const h = 4 + (11 - Math.abs(i)) * 0.45; const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, h, 8), pipeM); pp.position.set(i * 0.5, 1.1 + 2.5 + h / 2, -L / 2 + 0.4); g.add(pp); }
+  const pod = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.8), lam(0x2a1a10)); pod.position.set(0, 1.25, sz - 1); g.add(pod);
+  const cond = makePerson({ ...randomLook(4301), coat: 0x111111, pants: 0x111111, hat: 'none', scarf: false }); cond.userData.noIK = true; cond.position.set(0, 1.4, sz - 1); g.add(cond); r.people.push({ mesh: cond, mode: 'celebrate', ph: 0 });
+  const inst = [0x7a3a1a, 0x8a4a22, 0xc9a24a, 0x6a2a12];
+  for (let i = 0; i < 18; i++) { const row = i < 8 ? 0 : i < 14 ? 1 : 2, n = [8, 6, 4][row], k = i - [0, 8, 14][row], a = (k / (n - 1) - 0.5) * 2.2, rad = 3 + row * 1.6;
+    const x = Math.sin(a) * rad, z = sz - 1 - Math.cos(a) * rad + 0.6; const p = makePerson({ ...randomLook(4310 + i), coat: 0x111111, pants: 0x111111, hat: 'none', scarf: false }); p.userData.noIK = true; p.position.set(x, 1.1 + 0.32, z); p.rotation.y = Math.atan2(-x, (sz - 1) - z); g.add(p); r.people.push({ mesh: p, mode: 'sled', ph: i });
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.5), lam(0x1a1a1a)); ch.position.set(x, 1.1 + 0.22, z); g.add(ch);
+    const ins = new THREE.Mesh(row === 2 ? new THREE.CylinderGeometry(0.05, 0.16, 0.9, 6) : new THREE.BoxGeometry(0.18, 0.5, 0.08), lam(inst[i % 4])); ins.position.set(x + 0.25, 1.1 + 0.8, z); ins.rotation.z = 0.4; g.add(ins); }
+  // seats: rows of red velvet, a center aisle and side aisles
+  const seats = []; for (let z = sz + 3, row = 0; z < L / 2 - 4; z += 1.35, row++) for (let x = -W / 2 + 2.6; x <= W / 2 - 2.6; x += 0.66) if (Math.abs(x) > 1.2) seats.push([x, z, row]);
+  const sg = new THREE.BoxGeometry(0.56, 0.95, 0.55), sm = new THREE.InstancedMesh(sg, lam(0x9a1c24), seats.length), M4 = new THREE.Matrix4();
+  seats.forEach(([x, z], i) => { M4.makeTranslation(x, 0.47, z + 0.15); sm.setMatrixAt(i, M4); }); g.add(sm);
+  for (let z = sz + 3; z < L / 2 - 4; z += 1.35) { boxSolid(r, -W / 2 + 2.3, z - 0.15, -1.1, z + 0.45, 0.95); boxSolid(r, 1.1, z - 0.15, W / 2 - 2.3, z + 0.45, 0.95); }
+  const N = quality === 'high' ? 70 : 34; for (let i = 0; i < N; i++) { const [x, z] = seats[Math.floor(hash(i * 13 + 2) * seats.length)]; const p = makePerson(randomLook(4400 + i)); p.userData.noIK = true; p.position.set(x, 0.42, z - 0.1); p.rotation.y = Math.PI; g.add(p); r.people.push({ mesh: p, mode: 'sled', ph: i }); }
+  for (const [x, z, c] of [[-6, sz - 3, 0xffd8a0], [6, sz - 3, 0xffd8a0], [0, sz - 1, 0xfff0d0], [0, 4, 0xffe8c8]]) { const l = new THREE.PointLight(c, z > 0 ? 10 : 22, 22, 1.5); l.position.set(x, z > 0 ? 9 : 6, z); g.add(l); }
+  for (let i = -2; i <= 2; i++) { const ch = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); ch.position.set(i * 4.5, H - 1, 2); g.add(ch); }
+  r.tick = (dt, t) => { cond.rotation.y = Math.PI + Math.sin(t * 1.4) * 0.35; };
+  const prog = ['Hill Auditorium opened in 1913 and seats about 3,500 people.', 'Hill’s acoustics are famous: a whisper on stage carries to the back of the balcony.', 'The gold pipes behind the stage belong to the Frieze Memorial Organ.', 'Tonight: the University Symphony Orchestra plays a winter program.'];
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x, z: r.z + 6, r: 2.6, label: 'Take a seat for the concert', act: () => { me.pos.set(r.x, 0, r.z + sz + 4.4); me.vy = 0; me.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.02; cam.snap = true; r.wasFp = me.fp; me.fp = true; r.seated = true; act('concert'); missionEvent('concert'); toast('The lights dim and the orchestra starts. Goosebumps. (V to switch view)', 4.5); } });
+  interactables.push({ x: r.x - 2, z: r.z + L / 2 - 3, r: 2, label: 'Read the program', act: () => toast(prog[Math.floor(Math.random() * prog.length)], 5) });
+  interactables.push({ x: at.px + at.nx * 2.2, z: at.pz + at.nz * 2.2, r: 3, label: 'Go into Hill Auditorium (concert tonight)', act: () => enterRoom(r) });
+  landmarks['Hill Auditorium (inside)'] = { x: at.px + at.nx * 5, z: at.pz + at.nz * 5, minor: true };
+}
+function buildUMMA() { // Museum of Art: white galleries, original abstract paintings, a bronze sculpture, benches
+  const at = FRONTS['University of Michigan Museum of Art'] || openFront('University of Michigan Museum of Art'); if (!at) return;
+  const W = 22, L = 16, H = 6;
+  const wt = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#f4f2ee'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8d4cc'; c.fillRect(0, h - 6, w, 6); });
+  const r = roomShell('Museum of Art', 4400, -3200, W, L, H, wt, 0xc9a87a, 0xf6f4f0);
+  r.name = 'the Museum of Art (UMMA)'; r.at = at; r.hemi = 0.95; r.amb = 0.01; r.spawn = [0, L / 2 - 1.6, Math.PI]; r.hello = 'The University of Michigan Museum of Art. Free admission. Walk up to a painting to look closer.'; r.bye = 'Back out onto State Street.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const PAL = [['#ffcb05', '#00274c', '#f4efe6', '#c4472d'], ['#1d3557', '#e63946', '#f1faee', '#a8dadc'], ['#2a2a2a', '#d9d2c3', '#b5651d', '#6b8f71'], ['#0b3c5d', '#328cc1', '#d9b310', '#f4f4f4'], ['#5c2a3e', '#e8b04a', '#f2e8d5', '#3a6b5a']];
+  const TITLES = [['Maize Study No. 3', 'R. Okafor'], ['Diag in Snow', 'L. Brandt'], ['Huron River, Dusk', 'M. Castillo'], ['Composition with Blue Bus', 'J. Wen'], ['Eighth Street Window', 'A. Novak'], ['Untitled (Victors)', 'S. Haddad'], ['North Campus Grid', 'T. Lindqvist'], ['The Long Winter', 'E. Moreau']];
+  const art = (seed, pal) => canvasTex(256, 192, (c, w, h) => { let s0 = seed * 9301 + 49297; const rnd = () => ((s0 = (s0 * 9301 + 49297) % 233280) / 233280); c.fillStyle = pal[2]; c.fillRect(0, 0, w, h); const kind = seed % 3;
+    if (kind === 0) for (let i = 0; i < 7; i++) { c.fillStyle = pal[Math.floor(rnd() * 4)]; c.fillRect(rnd() * w, rnd() * h, 30 + rnd() * 110, 20 + rnd() * 90); }
+    else if (kind === 1) for (let i = 0; i < 9; i++) { c.fillStyle = pal[Math.floor(rnd() * 4)]; c.globalAlpha = 0.85; c.beginPath(); c.arc(rnd() * w, rnd() * h, 10 + rnd() * 60, 0, 7); c.fill(); }
+    else { for (let y = 0; y < h; y += 24) { c.fillStyle = pal[Math.floor(rnd() * 4)]; c.fillRect(0, y, w, 14 + rnd() * 10); } c.fillStyle = pal[1]; c.fillRect(w * 0.6, 0, 18, h); }
+    c.globalAlpha = 1; });
+  const spots = [[-W / 2 + 0.06, -4, Math.PI / 2], [-W / 2 + 0.06, 3, Math.PI / 2], [W / 2 - 0.06, -4, -Math.PI / 2], [W / 2 - 0.06, 3, -Math.PI / 2], [-6, -L / 2 + 0.06, 0], [0, -L / 2 + 0.06, 0], [6, -L / 2 + 0.06, 0], [-6, L / 2 - 0.06, Math.PI]];
+  spots.forEach(([x, z, ry], i) => { const fw = i === 5 ? 3.6 : 2.4, fh = i === 5 ? 2.6 : 1.8;
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.2, fh + 0.2, 0.08), lam(i % 2 ? 0x2a2018 : 0xb89a5a)); fr.position.set(x, 2.4, z); fr.rotation.y = ry; g.add(fr);
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshLambertMaterial({ map: art(i + 3, PAL[i % PAL.length]) })); pm.position.set(x + Math.sin(ry) * 0.05, 2.4, z + Math.cos(ry) * 0.05); pm.rotation.y = ry; g.add(pm);
+    const [t, a] = TITLES[i]; interactables.push({ x: r.x + x + Math.sin(ry) * 1.6, z: r.z + z + Math.cos(ry) * 1.6, r: 1.6, label: 'Look at “' + t + '”', act: () => { toast(`“${t}” by ${a}. ` + ['You stand there long enough to look thoughtful.', 'Somebody next to you whispers “I could make that.” You could not.', 'You read the wall label twice. It mentions the color maize.', 'The guard nods at you. Art appreciated.'][i % 4], 5); act('museum'); missionEvent('museum'); } }); });
+  const ped = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.4), lam(0xf8f8f6)); ped.position.set(0, 0.45, 0); g.add(ped); boxSolid(r, -0.7, -0.7, 0.7, 0.7, 0.9);
+  const sc = new THREE.Mesh(new THREE.TorusKnotGeometry(0.5, 0.16, 80, 10, 2, 3), new THREE.MeshStandardMaterial({ color: 0x8a6a3a, metalness: 0.8, roughness: 0.35 })); sc.position.set(0, 1.75, 0); g.add(sc);
+  for (const [x, z] of [[-5, 0], [5, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 0.6), lam(0x5a4030)); b.position.set(x, 0.22, z); g.add(b); boxSolid(r, x - 1.2, z - 0.3, x + 1.2, z + 0.3, 0.45); }
+  const P = []; for (let i = 0; i < 6; i++) { const p = makePerson(randomLook(4450 + i)); p.position.set(-7 + i * 2.8, 0, -2 + (i % 3) * 2); g.add(p); r.people.push({ mesh: p, mode: 'walk', ph: i, still: true }); P.push({ p, a: hash(i) * 6.28, cx: -7 + i * 2.8, cz: (i % 2 ? 3 : -3.5) }); }
+  for (const [x, z] of [[-6, 0], [0, 0], [6, 0]]) { const l = new THREE.PointLight(0xfff8ee, 8, 14, 1.6); l.position.set(x, H - 0.6, z); g.add(l); }
+  r.tick = (dt, t) => { sc.rotation.y += dt * 0.25; for (const q of P) { q.a += dt * 0.12; const x = q.cx + Math.sin(q.a) * 1.5, z = q.cz + Math.cos(q.a * 0.7) * 0.6, dx = x - q.p.position.x, dz = z - q.p.position.z; q.p.position.x = x; q.p.position.z = z; if (Math.hypot(dx, dz) > 1e-4) q.p.rotation.y = Math.atan2(dx, dz); animatePerson(q.p, 0.25, dt, 'walk'); } };
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x, z: r.z + 1.4, r: 1.8, label: 'Look at the bronze sculpture', act: () => { toast('A twisting bronze knot. The label calls it “Endless Lecture.”', 4.5); act('museum'); missionEvent('museum'); } });
+  interactables.push({ x: at.px + at.nx * 2.2, z: at.pz + at.nz * 2.2, r: 3, label: 'Go into the Museum of Art (free)', act: () => enterRoom(r) });
+}
+function buildPizzaHouse() { // Pizza House on Church St: wood booths, a long counter, pizza ovens, open late
+  const a = Object.entries(BIZ_AT).find(([k]) => /^Pizza House$/.test(k)); if (!a) return; const at = a[1];
+  const W = 16, L = 14, H = 3.4;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#e8dcc4'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a3a26'; c.fillRect(0, h * 0.55, w, h * 0.45); c.strokeStyle = '#6a2a1a'; c.lineWidth = 1; for (let y = h * 0.55; y < h; y += 8) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); for (let x = (y / 8) % 2 ? 0 : 12; x < w; x += 24) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 8); c.stroke(); } } c.fillStyle = '#4a2a16'; c.fillRect(0, h * 0.53, w, 5); });
+  const r = roomShell('Pizza House', 4500, -3200, W, L, H, wt, 0x3a2a20, 0xe8e0d0);
+  r.name = 'Pizza House'; r.at = at; r.hemi = 0.7; r.amb = 0.07; r.spawn = [0, L / 2 - 1.6, Math.PI]; r.hello = 'Pizza House: it’s 1 AM and every booth is full. Order at the counter.'; r.bye = 'Back out onto Church Street.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const ctr = new THREE.Mesh(new THREE.BoxGeometry(W - 6, 1.05, 0.8), lam(0x5a3a22)); ctr.position.set(0, 0.52, -L / 2 + 3); g.add(ctr); boxSolid(r, -(W - 6) / 2, -L / 2 + 2.6, (W - 6) / 2, -L / 2 + 3.4, 1.05);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(W - 5.8, 0.06, 0.95), lam(0xc8b898)); top.position.set(0, 1.07, -L / 2 + 3); g.add(top);
+  for (const x of [-3, 0, 3]) { const ov = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 1), lam(0x2a2a2c)); ov.position.set(x, 1.2, -L / 2 + 0.6); g.add(ov); const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.35), new THREE.MeshBasicMaterial({ color: 0xff7a1a })); mouth.position.set(x, 1.2, -L / 2 + 1.11); g.add(mouth); }
+  const menu = canvasTex(512, 160, (c, w, h) => { c.fillStyle = '#111'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffcb05'; c.font = '700 34px Oswald, Impact, sans-serif'; c.fillText('PIZZA HOUSE', 18, 44); c.fillStyle = '#fff'; c.font = '500 22px Oswald, Impact, sans-serif'; c.fillText('SLICE $4  ·  CHIPATI $9  ·  MILKSHAKE $6', 18, 90); c.fillStyle = '#ff7a1a'; c.fillText('OPEN LATE  ·  DELIVERY TO EVERY DORM', 18, 132); });
+  const mb = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.56), new THREE.MeshBasicMaterial({ map: menu, toneMapped: false })); mb.position.set(0, 2.6, -L / 2 + 0.08); g.add(mb);
+  const boothM = lam(0x8a1c1c), tblM = lam(0x6a4a2a); const seats = [];
+  for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { const x = sx * (W / 2 - 1.3), z = -1.5 + k * 2.6;
+    const t = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 0.9), tblM); t.position.set(x, 0.375, z); g.add(t); boxSolid(r, x - 0.7, z - 0.45, x + 0.7, z + 0.45, 0.75);
+    for (const dz of [-0.85, 0.85]) { const bs = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.5), boothM); bs.position.set(x, 0.22, z + dz); g.add(bs); const bb = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.15), boothM); bb.position.set(x, 0.8, z + dz * 1.25); g.add(bb); boxSolid(r, x - 0.7, z + dz - 0.25, x + 0.7, z + dz + 0.25, 0.45); seats.push([x, z + dz, dz]); }
+    const pz = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 16), lam(0xe0a040)); pz.position.set(x, 0.78, z); g.add(pz); }
+  for (let i = 0; i < 9; i++) { const [x, z, dz] = seats[Math.floor(hash(i * 5 + 1) * seats.length)]; const p = makePerson(randomLook(4500 + i)); p.userData.noIK = true; p.position.set(x + (hash(i) - 0.5) * 0.6, 0.3, z); p.rotation.y = dz > 0 ? Math.PI : 0; g.add(p); r.people.push({ mesh: p, mode: 'sled', ph: i }); }
+  for (let i = 0; i < 3; i++) { const p = makePerson({ ...randomLook(4520 + i), coat: 0xb02020, hat: 'none', scarf: false }); p.position.set(-3 + i * 3, 0, -L / 2 + 2); p.rotation.y = 0; g.add(p); r.people.push({ mesh: p, mode: 'walk', ph: i }); }
+  for (let i = 0; i < 4; i++) { const p = makePerson(randomLook(4530 + i)); p.position.set(-1.5 + i * 1, 0, -L / 2 + 4.2 + i * 0.4); p.rotation.y = Math.PI; g.add(p); r.people.push({ mesh: p, mode: 'walk', ph: i }); }
+  const tv = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1, 0.08), new THREE.MeshBasicMaterial({ color: 0x2a4a8a })); tv.position.set(W / 2 - 0.1, 2.4, 2); tv.rotation.y = -Math.PI / 2; g.add(tv);
+  for (const [x, z] of [[-4, 0], [4, 0], [0, -3]]) { const l = new THREE.PointLight(0xffd8a0, 8, 12, 1.6); l.position.set(x, 3, z); g.add(l); }
+  r.tick = (dt, t) => { tv.material.color.setHSL(0.6, 0.5, 0.3 + Math.sin(t * 3) * 0.05); };
+  const buy = (c, msg, ev) => () => { if (cash < c) return toast('Not enough cash.', 3); setCash(cash - c); toast(msg, 4); act('pizza'); missionEvent(ev || 'pizza'); };
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x - 3, z: r.z - L / 2 + 4.4, r: 1.8, label: 'Order a slice ($4)', act: buy(4, 'One giant slice, folded in half. Perfect at 1 AM.') });
+  interactables.push({ x: r.x, z: r.z - L / 2 + 4.4, r: 1.8, label: 'Order a chipati ($9)', act: buy(9, 'The famous chipati: salad stuffed in warm pita with the secret sauce. Legendary.') });
+  interactables.push({ x: r.x + 3, z: r.z - L / 2 + 4.4, r: 1.8, label: 'Order a milkshake ($6)', act: buy(6, 'Thick enough that the straw stands up.') });
+  interactables.push({ x: r.x + W / 2 - 3, z: r.z - L / 2 + 4.4, r: 1.6, label: 'Pick up a delivery order', act: () => { exitRoom(); setTimeout(() => startDelivery('Pizza House'), 700); } });
+  interactables.push({ x: at.px + at.nx * 1.6 - at.nz * 1.6, z: at.pz + at.nz * 1.6 + at.nx * 1.6, r: 2.2, label: 'Go into Pizza House', act: () => enterRoom(r) });
 }
 function buildCharleys() {
   const a = Object.entries(BIZ_AT).find(([k]) => /^Good Time Charley/.test(k)); if (!a) return; const at = a[1];
@@ -3311,6 +3429,11 @@ const MISSIONS = [
     { txt: 'Dance at the party on Greek Row', at: () => landmarks['Greek Row party'], ev: 'party' },
     { txt: 'Type a note on the typewriter at Literati', at: () => landmarks['Literati Bookstore'], ev: 'typewriter' },
   ], reward: 'Hoops, a party and a bookstore. A perfect Ann Arbor Saturday.' },
+  { id: 'culture', title: 'Culture night', steps: [
+    { txt: 'Look at the art in the Museum of Art (UMMA) on State St', at: () => FRONTS['University of Michigan Museum of Art'] && { x: FRONTS['University of Michigan Museum of Art'].px + FRONTS['University of Michigan Museum of Art'].nx * 5, z: FRONTS['University of Michigan Museum of Art'].pz + FRONTS['University of Michigan Museum of Art'].nz * 5 }, ev: 'museum' },
+    { txt: 'Take a seat for the concert at Hill Auditorium', at: () => landmarks['Hill Auditorium (inside)'] || landmarks['Hill Auditorium'], ev: 'concert' },
+    { txt: 'Late-night food at Pizza House (try the chipati)', at: () => landmarks['Pizza House'], ev: 'pizza' },
+  ], reward: 'Art, a symphony, and a chipati at 1 AM. Very Ann Arbor.' },
   { id: 'meet', title: 'Make some friends', steps: [
     { txt: 'Talk to 3 students around campus', n: 3, ev: 'talk' },
   ], reward: 'Three new friends. Your group chat is about to get busy.' },
@@ -3346,7 +3469,7 @@ function missionStepDone() {
   }
   mSave(); drawMission();
 }
-function missionEvent(ev) {
+function missionEvent(ev) { markDid(ev);
   const m = curMission(); if (!m) return; const st = m.steps[mState.step];
   if (st.ev !== ev) return; mState.n++; if (mState.n >= (st.n || 1)) missionStepDone(); else { mSave(); drawMission(); }
 }
@@ -3639,13 +3762,24 @@ function drawMini() {
 let marker = null;
 const mapView = { x: 0, z: 0, s: 0.35, open: false };
 const mapc = $('#mapc'), mapg = mapc.getContext('2d');
+function insideName() { if (RICKS.inside) return "Rick's American Cafe"; const r = ROOMS.cur; return r ? r.name.replace(/^the /, 'The ').replace(/ \(party\)$/, ' (party)') : null; }
+function mapPos() { if (RICKS.inside && RICKS.door) return { x: RICKS.door.x, z: RICKS.door.z }; const r = ROOMS.cur; if (r && r.at) return { x: r.at.px, z: r.at.pz }; return { x: me.pos.x, z: me.pos.z }; }
+function travel(x, z, name) { closeMap(); fade(() => { leaveInsideNow(); teleport(x, z); toast(name ? 'Welcome to ' + name : 'You made it.', 3); }); act('map_travel'); }
+function leaveInside() { if (RICKS.inside) exitRicks(); else if (ROOMS.cur) exitRoom(); }
 function openMap() { act('map');
   if (document.exitPointerLock && locked()) document.exitPointerLock();
-  mapView.open = true; $('#map').classList.remove('hide'); mapView.x = me.pos.x; mapView.z = me.pos.z; mapView.s = innerWidth < 640 ? 0.4 : 0.65; resizeMap(); drawMap();
+  mapView.open = true; $('#map').classList.remove('hide'); { const mp = mapPos(); mapView.x = mp.x; mapView.z = mp.z; } mapView.s = innerWidth < 640 ? 0.4 : 0.65; resizeMap(); drawMap();
 }
 function closeMap() { mapView.open = false; $('#map').classList.add('hide'); }
 function resizeMap() { mapc.width = innerWidth * Math.min(2, devicePixelRatio); mapc.height = innerHeight * Math.min(2, devicePixelRatio); }
 const MAP_LABELS = [];
+const MAPHITS = [];
+function mapTarget(cx, cy) { // what's under the cursor: a name label or pin first, then whatever building or area is there
+  for (let i = MAPHITS.length - 1; i >= 0; i--) { const h = MAPHITS[i], X = cx * h.dpr, Y = cy * h.dpr; if (X >= h.r[0] && X <= h.r[2] && Y >= h.r[1] && Y <= h.r[3]) return { n: h.n, x: h.p.x, z: h.p.z }; }
+  const x = mapView.x + (cx - innerWidth / 2) / mapView.s, z = mapView.z + (cy - innerHeight / 2) / mapView.s; if (x < WB.x0 || x > WB.x1 || z < WB.z0 || z > WB.z1) return null;
+  const nm = placeAt(x, z); if (nm && landmarks[nm]) return { n: nm, x: landmarks[nm].x, z: landmarks[nm].z };
+  return { n: nm || districtAt(x, z) || 'here', x, z };
+}
 function drawMap() {
   const dpr = mapc.width / innerWidth, W = mapc.width, H = mapc.height, g = mapg;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#e9eef3'; g.fillRect(0, 0, W, H);
@@ -3660,7 +3794,7 @@ function drawMap() {
   // landmarks
   g.font = `600 ${Math.round(12 * dpr)}px "Work Sans", sans-serif`;
   { // landmark pins + labels that never overlap: major places first, labels try 4 spots, otherwise hidden until you zoom in
-    const boxes = [], ents = Object.entries(landmarks).sort((a, b) => (a[1].minor ? 1 : 0) - (b[1].minor ? 1 : 0) || (a[1].biz ? 1 : 0) - (b[1].biz ? 1 : 0));
+    MAPHITS.length = 0; const boxes = [], ents = Object.entries(landmarks).sort((a, b) => (a[1].minor ? 1 : 0) - (b[1].minor ? 1 : 0) || (a[1].biz ? 1 : 0) - (b[1].biz ? 1 : 0));
     const hit = r => boxes.some(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
     for (const [n, p] of ents) { const x = sx(p.x), y = sz(p.z); if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue; boxes.push([x - 7 * dpr, y - 7 * dpr, x + 7 * dpr, y + 7 * dpr]); }
     for (const [n, p] of ents) {
@@ -3668,7 +3802,8 @@ function drawMap() {
       g.fillStyle = p.minor ? '#fff' : '#ffcb05'; g.strokeStyle = '#00274c'; g.lineWidth = 2.5 * dpr; g.beginPath(); g.arc(x, y, (p.biz ? 4 : 6.5) * dpr, 0, 7); g.fill(); g.stroke();
       const tw = g.measureText(n).width + 12 * dpr, th = 20 * dpr;
       const spots = [[x - tw / 2, y - 12 * dpr - th], [x - tw / 2, y + 11 * dpr], [x + 11 * dpr, y - th / 2], [x - 11 * dpr - tw, y - th / 2]];
-      for (const [lx, ly] of spots) { const r = [lx, ly, lx + tw, ly + th]; if (hit(r)) continue; boxes.push(r);
+      MAPHITS.push({ r: [x - 9 * dpr, y - 9 * dpr, x + 9 * dpr, y + 9 * dpr], n, p, dpr });
+      for (const [lx, ly] of spots) { const r = [lx, ly, lx + tw, ly + th]; if (hit(r)) continue; boxes.push(r); MAPHITS.push({ r, n, p, dpr });
         g.fillStyle = 'rgba(0,39,76,.88)'; g.beginPath(); g.roundRect ? g.roundRect(lx, ly, tw, th, 4 * dpr) : g.rect(lx, ly, tw, th); g.fill();
         g.fillStyle = p.minor ? '#fff' : '#ffcb05'; g.textBaseline = 'middle'; g.fillText(n, lx + tw / 2, ly + th / 2 + 1 * dpr); g.textBaseline = 'middle'; break; }
     }
@@ -3676,7 +3811,8 @@ function drawMap() {
   if (mapView.s > 0.8) { g.font = `500 ${Math.round(10 * dpr)}px "Work Sans", sans-serif`; g.fillStyle = '#334'; for (const n of named) if (n.kind === 2 || n.kind === 4 || n.kind === 3) { const x = sx(n.x), y = sz(n.z); if (x > 0 && y > 0 && x < W && y < H) g.fillText(n.name.length > 28 ? n.name.slice(0, 27) + '…' : n.name, x, y); } }
   if (marker) { g.fillStyle = '#e53935'; g.beginPath(); g.arc(sx(marker.x), sz(marker.z), 7 * dpr, 0, 7); g.fill(); }
   // me
-  g.save(); g.translate(sx(me.pos.x), sz(me.pos.z)); g.rotate(-me.heading + Math.PI); g.fillStyle = '#00274c'; g.strokeStyle = '#ffcb05'; g.lineWidth = 3 * dpr; g.beginPath(); g.moveTo(0, -12 * dpr); g.lineTo(8 * dpr, 9 * dpr); g.lineTo(0, 4 * dpr); g.lineTo(-8 * dpr, 9 * dpr); g.closePath(); g.fill(); g.stroke(); g.restore();
+  const mp = mapPos(), ins = insideName(); if (ins) { g.font = `700 ${Math.round(12 * dpr)}px "Work Sans", sans-serif`; const t = 'You are inside ' + ins, tw = g.measureText(t).width + 16 * dpr; g.fillStyle = '#ffcb05'; g.fillRect(sx(mp.x) - tw / 2, sz(mp.z) + 16 * dpr, tw, 22 * dpr); g.fillStyle = '#00274c'; g.fillText(t, sx(mp.x), sz(mp.z) + 27 * dpr); }
+  g.save(); g.translate(sx(mp.x), sz(mp.z)); g.rotate(-me.heading + Math.PI); g.fillStyle = '#00274c'; g.strokeStyle = '#ffcb05'; g.lineWidth = 3 * dpr; g.beginPath(); g.moveTo(0, -12 * dpr); g.lineTo(8 * dpr, 9 * dpr); g.lineTo(0, 4 * dpr); g.lineTo(-8 * dpr, 9 * dpr); g.closePath(); g.fill(); g.stroke(); g.restore();
 }
 function teleport(x, z) {
   let tx = x, tz = z; for (let k = 0; k < 30 && insideSolid(tx, tz, 0.5); k++) { tx += 4; }
@@ -3689,7 +3825,7 @@ function setupMap() {
   const list = ['The Diag', 'The Cube', 'Burton Memorial Tower', 'Michigan Union', 'Hill Auditorium', 'Law Quad', 'The Rock', 'Greek Row', 'The Big House', 'Big House 50-yard line', 'Crisler Center', 'Lurie Tower', 'Nichols Arboretum', 'Kerrytown'];
   for (const n of list) {
     const p = landmarks[n]; if (!p) continue;
-    const b = document.createElement('button'); b.className = 'btn'; b.textContent = n; b.onclick = () => { teleport(p.x, p.z); closeMap(); toast(n); }; links.appendChild(b);
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = n; b.onclick = () => travel(p.x, p.z, n); links.appendChild(b);
   }
   let drag = null, pinch = null; const pts = new Map();
   mapc.addEventListener('pointerdown', e => { mapc.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
@@ -3701,18 +3837,15 @@ function setupMap() {
   const up = e => {
     pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
     if (drag && drag.moved < 6 && pts.size === 0) {
-      const x = mapView.x + (e.clientX - innerWidth / 2) / mapView.s, z = mapView.z + (e.clientY - innerHeight / 2) / mapView.s;
-      // tap near a landmark => go there; else drop a marker
-      let hitL = null; for (const [n, p] of Object.entries(landmarks)) if (Math.hypot(p.x - x, p.z - z) * mapView.s < 16) hitL = [n, p];
-      if (hitL) { teleport(hitL[1].x, hitL[1].z); closeMap(); toast(hitL[0]); return; }
-      marker = { x, z }; drawMap();
-      const nm = placeAt(x, z); toast((nm ? nm + ' · ' : '') + 'Marker dropped. Double-tap to go there.', 2.5);
-      if (drag.last && performance.now() - drag.last < 400) { teleport(x, z); closeMap(); }
+      const tg = mapTarget(e.clientX, e.clientY); $('#maphover').classList.add('hide');
+      if (tg) { drag = null; travel(tg.x, tg.z, tg.n === 'here' ? null : tg.n); return; }
     }
     if (drag) drag = { ...drag, last: performance.now() };
   };
   let lastTap = 0;
-  mapc.addEventListener('pointerup', e => { const now = performance.now(); const dbl = now - lastTap < 350; lastTap = now; up(e); if (dbl && marker) { teleport(marker.x, marker.z); closeMap(); } });
+  mapc.addEventListener('pointerup', e => up(e));
+  mapc.addEventListener('pointermove', e => { const hv = $('#maphover'); if (e.pointerType === 'touch' || pts.size) { hv.classList.add('hide'); return; } const tg = mapTarget(e.clientX, e.clientY); if (!tg) { hv.classList.add('hide'); return; } hv.textContent = 'Click to go to ' + (tg.n === 'here' ? 'this spot' : tg.n); hv.style.left = e.clientX + 'px'; hv.style.top = e.clientY + 'px'; hv.classList.remove('hide'); });
+  mapc.addEventListener('pointerleave', () => $('#maphover').classList.add('hide'));
   mapc.addEventListener('wheel', e => { e.preventDefault(); mapView.s = clamp(mapView.s * Math.exp(-e.deltaY * 0.0015), 0.08, 3); drawMap(); }, { passive: false });
   $('#mapclose').onclick = closeMap;
   $('#mini').onclick = openMap;
@@ -3847,12 +3980,77 @@ function updateChunkVis(force) {
 }
 
 // ---------------------------------------------------------------------
+// "Things to do": every place you can go inside, every activity, every mission
+// ---------------------------------------------------------------------
+const TODO = { tab: 'in' };
+const findInter = re => interactables.find(i => re.test(i.label));
+const atInter = re => () => { const i = findInter(re); return i && { x: i.x, z: i.z }; };
+const ROOM_BLURB = [
+  [/Charley/, 'Wings, packed booths and the game on every TV.'], [/State Theatre/, 'Catch the movie and buy popcorn.'], [/Yost/, 'Lace up and skate on the ice.'],
+  [/Reading Room/, 'Find a seat at the long tables and study.'], [/Zingerman/, 'Try a sample, then order a #2 Reuben.'], [/Union/, 'Food court, study lounge, nap in a chair.'],
+  [/Blimpy/, 'Order a quad with everything.'], [/party/, 'Dance, play cornhole, hang with the team.'], [/Crisler/, 'Michigan vs. Ohio State live. Shoot free throws at a timeout.'],
+  [/Literati/, 'Staff picks and a public typewriter.'], [/Hill Auditorium/, 'A symphony concert under the famous arches. Take a seat.'],
+  [/Museum of Art/, 'Free galleries: paintings and a bronze sculpture.'], [/Pizza House/, 'Slices, chipatis, milkshakes, and delivery runs.'],
+];
+const ACTS = [
+  { k: 'concert', name: 'Symphony at Hill Auditorium', d: 'Take a seat under the arches.', at: () => landmarks['Hill Auditorium (inside)'] || landmarks['Hill Auditorium'] },
+  { k: 'museum', name: 'Visit the Museum of Art', d: 'Free, on State Street. Look at the paintings.', at: () => { const e = FRONTS['University of Michigan Museum of Art']; return e && { x: e.px + e.nx * 4, z: e.pz + e.nz * 4 }; } },
+  { k: 'final', name: 'Watch The Game at the Big House', d: 'Michigan vs. Ohio State, 4th quarter. F fast-forwards.', at: () => landmarks['The Big House'] },
+  { k: 'field_rush', name: 'Rush the field', d: 'When the clock hits zero, jump onto the field at the Big House.', at: () => landmarks['Big House 50-yard line'] },
+  { k: 'cube', name: 'Spin the Cube', d: 'Regents Plaza. Spin it for good luck.', at: atInter(/Spin the Cube/) },
+  { k: 'rock', name: 'Paint the Rock', d: 'Pick your colors and leave your mark.', at: atInter(/Paint the Rock/) },
+  { k: 'squirrel', name: 'Feed the Diag squirrels', d: 'The most fearless squirrels on earth.', at: atInter(/Feed the Diag squirrels/) },
+  { k: 'tour', name: 'Join the campus tour', d: 'The guide walks backwards across the Diag.', at: () => TOUR.on && TOUR.guide ? { x: TOUR.guide.position.x + 3, z: TOUR.guide.position.z + 3 } : landmarks['The Diag'] },
+  { k: 'cookie', name: 'Get a cookie from Deef', d: 'Find Deef on the Diag.', at: () => deef && { x: deef.x + 2, z: deef.z + 2 } },
+  { k: 'snowhit', name: 'Snowball fight', d: 'Press T to throw. Hit 5 students for a badge.', at: () => landmarks['The Diag'] },
+  { k: 'talk', name: 'Talk to students', d: 'Walk up to anyone and press E.', at: () => landmarks['The Diag'] },
+  { k: 'trivia', name: 'Fishbowl trivia', d: 'Five Michigan questions in Angell Hall.', at: atInter(/Play Fishbowl trivia/) },
+  { k: 'carillon', name: 'Ring the Burton Tower carillon', d: 'Listen to the bells over campus.', at: atInter(/carillon/) },
+  { k: 'dash', name: 'Campus Dash', d: 'Step on the M on the Diag and race the clock.', at: atInter(/Start the Campus Dash/) },
+  { k: 'delivery', name: 'Late-night delivery', d: 'Pick up an order and run it to a dorm for tips.', at: () => { const i = interactables.find(i => /late-night delivery for Pizza House/.test(i.label)) || findInter(/late-night delivery/); return i && { x: i.x, z: i.z }; } },
+  { k: 'sled', name: 'Tray-sled the Arb hill', d: 'Grab a dining hall tray and send it.', at: atInter(/tray and sled/) },
+  { k: 'web', name: 'Web-swing across campus', d: 'Hold R near tall buildings to swing.', at: () => ({ x: 330, z: 175 }) },
+  { k: 'bus', name: 'Ride the Blue Bus', d: 'Hop between Central and North Campus.', at: () => landmarks['Blue Bus · Central Campus'] || atInter(/Ride the Blue Bus/)() },
+  { k: 'block_m_photo', name: 'Photo at the stadium Block M', d: 'The big granite M by the Big House.', at: atInter(/Take a photo at the Block M/) },
+  { k: 'daily', name: 'Grab a Michigan Daily', d: 'Newsstands all over campus.', at: atInter(/Grab a Michigan Daily/) },
+  { k: 'bike', name: 'Ride your bike', d: 'Press B anywhere to call it.', at: null },
+  { k: 'shop', name: 'Visit real Ann Arbor businesses', d: 'Walk up to any storefront sign on State, South U or Main.', at: () => landmarks['Nickels Arcade'] || { x: -205, z: -235 } },
+];
+function leaveInsideNow() {
+  if (RICKS.inside) { RICKS.inside = false; RICKS.grp.visible = false; hemi.intensity = _savedLight.h; sun.intensity = _savedLight.s; if (snow) snow.visible = true; $('#mini').style.visibility = ''; audio.club(false); }
+  const r = ROOMS.cur; if (r) { ROOMS.cur = null; r.grp.visible = false; if (r.seated) { me.fp = !!r.wasFp; r.seated = false; } hemi.intensity = _savedLight.h; sun.intensity = _savedLight.s; if (snow) snow.visible = true; $('#mini').style.visibility = ''; audio.room = 0; me.seated = false; }
+}
+function goTo(p, msg) { if (!p) return; closeTodo(); fade(() => { leaveInsideNow(); teleport(p.x, p.z); if (msg) toast(msg, 3.5); }); }
+function todoRows() {
+  if (TODO.tab === 'in') {
+    const rows = [{ name: "Rick's American Cafe", d: 'Wait in line or skip it for $20, then dance downstairs.', done: achieved.has("Got into Rick's"), go: () => goTo(RICKS.door && { x: RICKS.door.x + RICKS.at.nx * 2, z: RICKS.door.z + RICKS.at.nz * 2 }, "Rick's. Talk to the bouncer (E).") }];
+    for (const r of Object.values(ROOMS.list)) { if (!r.at || !r.name) continue; const nm = r.name.replace(/^the /, 'The ').replace(/ \(party\)$/, ' party (Greek Row)');
+      rows.push({ name: nm, d: (ROOM_BLURB.find(([re]) => re.test(r.name)) || [0, ''])[1], done: achieved.has('Went into ' + r.name), go: () => { closeTodo(); leaveInsideNow(); enterRoom(r); } }); }
+    return rows;
+  }
+  if (TODO.tab === 'act') return ACTS.map(a => ({ name: a.name, d: a.d, done: DID.has(a.k) || (a.k === 'field_rush' && achieved.has('Field rush')), go: a.at ? () => goTo(a.at(), a.name) : null }));
+  return MISSIONS.map((m, i) => { const done = mState.done.includes(m.id), cur = curMission() === m;
+    return { name: (i + 1) + '. ' + m.title, d: m.steps.map(s => s.txt).join(' · '), done, cur, label: cur ? 'Go' : 'Start', go: () => { if (!cur) { mState.cur = i; mState.step = 0; mState.n = 0; mSave(); drawMission(); toast('Mission: ' + m.title, 3); } const st = m.steps[cur ? mState.step : 0]; const t = st && st.at && st.at(); if (t) goTo(t); else closeTodo(); } }; });
+}
+function drawTodo() {
+  document.querySelectorAll('#todo .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TODO.tab));
+  const rows = todoRows(), n = rows.filter(r => r.done).length, list = $('#todoList'); list.innerHTML = '';
+  $('#todoSum').textContent = `${n} of ${rows.length} done` + (TODO.tab === 'in' ? ' · Go takes you straight inside' : TODO.tab === 'act' ? ' · Go takes you there' : ' · Start a mission to track it at the top left');
+  for (const r of rows) { const el = document.createElement('div'); el.className = 'trow' + (r.done ? ' done' : '') + (r.cur ? ' cur' : '');
+    el.innerHTML = `<div class="ck${r.done ? '' : ' no'}">${r.done ? '✓' : '○'}</div><div><b></b><span></span></div>`; el.querySelector('b').textContent = r.name; el.querySelector('span').textContent = r.d;
+    const b = document.createElement('button'); b.className = 'go'; b.textContent = r.go ? (r.label || 'Go') : 'Anywhere'; b.disabled = !r.go; if (r.go) b.onclick = r.go; el.appendChild(b); list.appendChild(el); }
+}
+function openTodo() { if (state !== 'play') return; act('todo_menu'); state = 'todo'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock(); drawTodo(); $('#todo').classList.remove('hide'); }
+function closeTodo() { $('#todo').classList.add('hide'); if (state === 'todo') state = 'play'; }
+
+// ---------------------------------------------------------------------
 // Input
 // ---------------------------------------------------------------------
 let state = 'title'; // title | play | custom | pause
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (state === 'play' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Escape' || (e.code === 'KeyL' && state === 'todo')) { if (state === 'todo') { closeTodo(); return; } }
   if (e.code === 'Escape') { if (state === 'rock') { closeRockPaint(); return; } if (state === 'choice') { closeChoice(); return; } if (mapView.open) { closeMap(); return; } if (state === 'play') return pause(true); if (state === 'pause') return pause(false); }
   if (state !== 'play') return;
   if (mapView.open) { if (e.code === 'KeyM') closeMap(); return; }
@@ -3864,6 +4062,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyJ') skipMission();
   if (e.code === 'KeyB') callBike();
   if (e.code === 'KeyM') openMap();
+  if (e.code === 'KeyL') openTodo();
   if (e.code === 'KeyV') me.fp = !me.fp;
   if (e.code === 'KeyP') pause(true);
   if (e.code === 'KeyF' && nearStadium()) cycleFF();
@@ -3982,6 +4181,11 @@ syncSoundUI();
 $('#pQuality').onclick = () => { quality = quality === 'high' ? 'low' : 'high'; store.set('mq.quality', quality); applyPR(); scene.fog.far = quality === 'high' ? 1000 : 620; $('#pQuality').textContent = 'Graphics: ' + (quality === 'high' ? 'High' : 'Low') + ' (reload for trees/snow)'; };
 $('#pTitle').onclick = () => { $('#pause').classList.add('hide'); state = 'title'; $('#hud').classList.add('hide'); $('#touch').classList.add('hide'); $('#title').classList.remove('off'); };
 $('#pbtn').onclick = () => pause(true);
+$('#leaveBtn').onclick = () => { if (state === 'play') leaveInside(); };
+$('#todoBtn').onclick = () => { if (state === 'play') openTodo(); };
+$('#pTodo').onclick = () => { pause(false); startPlay(); openTodo(); };
+$('#todoClose').onclick = () => closeTodo();
+document.querySelectorAll('#todo .tabs button').forEach(b => b.onclick = () => { TODO.tab = b.dataset.t; drawTodo(); });
 let started = false;
 const AN = { area: null, pend: null, pendT: 0, min: 0, t0: performance.now() };
 setInterval(() => { if (state === 'play' && !document.hidden) { AN.min++; track('heartbeat', { area: AN.area, minutes_played: AN.min }); } }, 60000);
@@ -4085,7 +4289,8 @@ function frame() {
   if ((hudT -= dt) < 0) {
     hudT = 0.25; updateFFUI();
     const pl = placeAt(me.pos.x, me.pos.z), dist = districtAt(me.pos.x, me.pos.z);
-    $('#locA').textContent = pl || dist; $('#locB').textContent = pl ? dist : 'Ann Arbor, Michigan';
+    { const ins = insideName(), lb = $('#leaveBtn'); if (ins) { $('#locA').textContent = ins; $('#locB').textContent = 'Inside · ' + districtAt(mapPos().x, mapPos().z); } else { $('#locA').textContent = pl || dist; $('#locB').textContent = pl ? dist : 'Ann Arbor, Michigan'; }
+      lb.classList.toggle('hide', !ins || state !== 'play'); if (ins) { const t = '⟵ Leave ' + ins; if (lb.textContent !== t) lb.textContent = t; } }
     { const cr = curRoom(), area = cr ? (cr.id || "Rick's American Cafe") : (pl || dist); if (area !== AN.pend) { AN.pend = area; AN.pendT = 0; } else if ((AN.pendT += 0.25) >= 3 && AN.area !== area) { AN.area = area; track('area_entered', { area, district: cr ? 'Inside' : dist }); } }
     updateClock(); updateMission(); if ($('#cash').textContent !== '$' + cash) $('#cash').textContent = '$' + cash; drawMini(); audio.update(Math.hypot(me.pos.x - ST.x, me.pos.z - ST.z));
     if (clocks.length && Math.floor(t) % 30 === 0) clocks.forEach(drawClock);
