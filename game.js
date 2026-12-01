@@ -894,6 +894,38 @@ function buildBurton() {
     for (const off of [-2.6, 0, 2.6]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 6.5), dark); o.position.set(cx + sx * 5.62 + sz * off, 50.5, cz + sz * 5.62 - sx * off); o.rotation.y = a; scene.add(o); }
   }
   landmarks['Burton Memorial Tower'] = { x: cx + 9, z: cz + 4 };
+  interactables.push({ x: cx + 9, z: cz + 4, r: 3, label: 'Listen to the Burton Tower carillon', act: () => { audio.start(); audio.carillon(1); act('carillon'); toast(audio.soundOn ? 'The Charles Baird Carillon rings out over campus.' : 'The carillon is ringing! Turn Sound on in the menu to hear it.', 4); } });
+}
+let bellT = 75;
+function updateBells(dt) { // the carillon chimes every couple of minutes; louder the closer you are to Burton
+  if ((bellT -= dt) > 0) return; bellT = 150; const d = Math.hypot(me.pos.x + 42.6, me.pos.z + 270.6); if (d < 600 && !curRoom()) audio.carillon(clamp(1 - d / 600, 0.08, 1));
+}
+// ---- Snowballs: T throws one where you're looking; students hit by one react, and some throw back
+const SNOW_B = []; let snowGeo = null, snowMat = null, snowHits = 0;
+function throwSnowball(from, dir, byMe) {
+  if (!snowGeo) { snowGeo = new THREE.SphereGeometry(0.11, 8, 6); snowMat = new THREE.MeshLambertMaterial({ color: 0xffffff }); }
+  const m = new THREE.Mesh(snowGeo, snowMat); m.position.copy(from); scene.add(m);
+  SNOW_B.push({ m, v: dir.clone(), t: 0, me: byMe }); if (SNOW_B.length > 30) { const o = SNOW_B.shift(); scene.remove(o.m); }
+}
+function playerThrow() {
+  if (me.onBike || state !== 'play') return; const p = new THREE.Vector3(me.pos.x, me.pos.y + 1.6, me.pos.z);
+  const d = new THREE.Vector3(-Math.sin(cam.yaw) * Math.cos(cam.pitch * 0.6), 0.28 - cam.pitch * 0.5, -Math.cos(cam.yaw) * Math.cos(cam.pitch * 0.6)).normalize().multiplyScalar(19);
+  me.heading = Math.atan2(d.x, d.z); me.emote = 'celebrate'; me.emoteT = 0.35; throwSnowball(p, d, true);
+  if (!achieved.has('First snowball')) { achieved.add('First snowball'); store.set('mq.ach', [...achieved]); act('snowball'); toast('Snowball! Press T to throw. Hit students on the Diag to start a snowball fight.', 4.5); }
+}
+const HIT_LINES = ['Hey! Oh it is ON.', 'Snowball fight!!', 'Not the face!', 'You missed! ...wait, no you didn’t.', 'GO BLUE! *throws one back*', 'I have a midterm in 10 minutes!'];
+function updateSnowballs(dt) {
+  for (let i = SNOW_B.length - 1; i >= 0; i--) {
+    const b = SNOW_B[i]; b.t += dt; b.v.y -= 12 * dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position;
+    let done = b.t > 4 || p.y < groundAt(p.x, p.z, p.y + 0.3) || insideSolid(p.x, p.z, p.y);
+    if (!done && b.me) for (const n of npcs) { if (n.off) continue; const q = n.mesh.position; if (Math.abs(p.x - q.x) < 0.45 && Math.abs(p.z - q.z) < 0.45 && p.y - q.y > 0.3 && p.y - q.y < 1.9) {
+      done = true; snowHits++; n.pause = 2.5; n.hitT = 1.2; toast(n.name + ': “' + HIT_LINES[Math.floor(Math.random() * HIT_LINES.length)] + '”  (' + snowHits + ' hit' + (snowHits > 1 ? 's' : '') + ')', 2.5);
+      if (snowHits === 10 && !achieved.has('Snowball champion')) { achieved.add('Snowball champion'); store.set('mq.ach', [...achieved]); toast('★ Snowball champion of the Diag! 10 hits.', 5); act('snowball_10'); }
+      if (Math.random() < 0.6) setTimeout(() => { const f = new THREE.Vector3(q.x, q.y + 1.6, q.z), dx = me.pos.x - q.x, dz = me.pos.z - q.z, L = Math.hypot(dx, dz) || 1, tt = L / 15; throwSnowball(f, new THREE.Vector3(dx / tt, (me.pos.y + 1.2 - f.y) / tt + 6 * tt, dz / tt), false); }, 700);
+      break; } }
+    if (!done && !b.me && Math.abs(p.x - me.pos.x) < 0.5 && Math.abs(p.z - me.pos.z) < 0.5 && p.y - me.pos.y > 0.2 && p.y - me.pos.y < 1.9) { done = true; toast('Got you! Snow down your collar.', 2); }
+    if (done) { scene.remove(b.m); SNOW_B.splice(i, 1); }
+  }
 }
 function buildLurie() {
   const cx = 1814.6, cz = -1657.8;
@@ -1894,6 +1926,18 @@ const audio = {
   nextSong() { if (!this.music) return; this.mi = (this.mi + 1) % MUSIC.length; this.music.src = MUSIC[this.mi]; if (this.musicOn) this.music.play().catch(() => {}); },
   toggleSound() { this.soundOn = !this.soundOn; if (this.master) this.master.gain.setTargetAtTime(this.soundOn ? 1 : 0, this.ctx.currentTime, 0.05); return this.soundOn; },
   toggleMusic() { this.musicOn = !this.musicOn; if (this.music) { if (this.musicOn) this.music.play().catch(() => {}); else this.music.pause(); } return this.musicOn; },
+  bell(freq, t0, gain) { // synthesized carillon bell: inharmonic partials with long decay
+    if (!this.ctx) return; const ctx = this.ctx;
+    for (const [m, a, d] of [[0.5, 0.35, 3.2], [1, 1, 2.6], [1.19, 0.45, 1.8], [1.5, 0.3, 1.4], [2, 0.35, 1.2], [2.74, 0.12, 0.7], [3.0, 0.1, 0.6]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = freq * m; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(gain * a, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d * 1.6); o.connect(g).connect(this.out); o.start(t0); o.stop(t0 + d * 1.7);
+    }
+  },
+  carillon(vol) { // Westminster quarters, then a few hour strikes
+    if (!this.ctx) return; const t = this.ctx.currentTime + 0.05, N = { E4: 329.6, 'G#4': 415.3, 'F#4': 370, B3: 246.9, E3: 164.8 };
+    const seq = ['G#4', 'F#4', 'E4', 'B3', null, 'E4', 'G#4', 'F#4', 'B3', null, 'E4', 'F#4', 'G#4', 'E4', null, 'G#4', 'E4', 'F#4', 'B3', null, 'B3', 'F#4', 'G#4', 'E4'];
+    seq.forEach((n, i) => { if (n) this.bell(N[n], t + i * 0.62, 0.16 * vol); });
+    for (let k = 0; k < 3; k++) this.bell(N.E3, t + seq.length * 0.62 + 1.2 + k * 2.2, 0.2 * vol);
+  },
   // one-shot cheer: intensity ~1 (nice play) .. 8 (interception) .. 30 (field rush)
   cheer(k) {
     if (!this.ctx || this.near < 0.05) return; const ctx = this.ctx, t = ctx.currentTime;
@@ -2018,7 +2062,8 @@ function updateNPCs(dt) {
     const p2 = paths[n.pi], ti = Math.min(n.si + 1, p2.length / 2 - 1); const sx = p2[ti * 2] - p2[n.si * 2], sz = p2[ti * 2 + 1] - p2[n.si * 2 + 1], sl = Math.hypot(sx, sz) || 1;
     const ox = n.x - sz / sl * n.side, oz = n.z + sx / sl * n.side;
     n.mesh.position.set(ox, stadiumH(ox, oz), oz);
-    if (dPl < 80) animatePerson(n.mesh, moving ? n.speed : 0, dt, 'walk');
+    if (n.hitT > 0) n.hitT -= dt;
+    if (dPl < 80) animatePerson(n.mesh, moving ? n.speed : 0, dt, n.hitT > 0 ? 'celebrate' : 'walk');
     if (dPl < bd) { bd = dPl; best = n; }
   }
   if (deef) {
@@ -2058,10 +2103,24 @@ const BIZ_DO = {
   shop: n => ['You look around ' + n + '. Maybe after the next paycheck.', 'You find a maize scarf at ' + n + '. Very on brand.'],
 };
 const visitedBiz = new Set(store.get('mq.biz', []));
+let SHOP_TEX = null;
+function shopTex() { // looking into a warm shop: back wall shelves, a counter, pendant lights, a couple of people, glass reflections
+  if (SHOP_TEX) return SHOP_TEX;
+  SHOP_TEX = canvasTex(256, 256, (c, W, H) => {
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#fff4dc'); g.addColorStop(0.6, '#e9c896'); g.addColorStop(1, '#8a6a48'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(90,60,35,.55)'; for (let y = 40; y < 150; y += 34) c.fillRect(0, y, W, 5);
+    for (let y = 18; y < 150; y += 34) for (let x = 6; x < W; x += 10 + Math.random() * 8) { c.fillStyle = ['#b8553a', '#3d6f9c', '#e8d27a', '#6a8f4e', '#f2efe6', '#7a4a2a'][Math.floor(Math.random() * 6)]; c.fillRect(x, y + 22 - (8 + Math.random() * 12), 6, 8 + Math.random() * 12); }
+    c.fillStyle = '#5a3a22'; c.fillRect(0, 170, W, 40); c.fillStyle = '#3a2516'; c.fillRect(0, 168, W, 6);
+    for (const x of [40, 128, 216]) { c.fillStyle = '#2a2a2a'; c.fillRect(x - 1, 0, 2, 22); c.fillStyle = '#fff2c0'; c.beginPath(); c.arc(x, 26, 9, 0, Math.PI); c.fill(); }
+    c.fillStyle = 'rgba(30,25,20,.75)'; for (const [x, h] of [[70, 70], [170, 64]]) { c.beginPath(); c.arc(x, 210 - h, 11, 0, 7); c.fill(); c.fillRect(x - 13, 210 - h + 10, 26, h - 10); }
+    c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(70, 0); c.lineTo(0, 120); c.fill(); c.beginPath(); c.moveTo(150, 0); c.lineTo(190, 0); c.lineTo(90, H); c.lineTo(60, H); c.fill();
+  });
+  return SHOP_TEX;
+}
 function buildBusinesses() {
   const list = D.BZ || []; if (!list.length) return;
   const SW = 512, SH = 84, COLS = 4, ROWS = 24, PER = COLS * ROWS; const atlases = [];
-  const accs = [], awn = new Acc(); const used = []; const sfF = new Acc(), sfG = new Acc();
+  const accs = [], awn = new Acc(); const used = []; const sfF = new Acc(), sfG = new Acc(true);
   const isFeat = n => /^Rick's/.test(n) || FEATURED.some(([re]) => re.test(n));
   const GLOW = { food: 0xffd9a0, bar: 0xffb870, coffee: 0xffe6c0, sweet: 0xfff0d8, bank: 0xe8f0ff, books: 0xffe2b0, show: 0xffd090, grocery: 0xf2f6ff, shop: 0xfff2dc };
   let placed = 0;
@@ -2085,6 +2144,7 @@ function buildBusinesses() {
     if (!best) continue;
     // nudge along the wall if another sign is already here
     let { px, pz } = best; for (let k = 0; k < 6; k++) { if (!used.some(u => Math.hypot(u[0] - px, u[1] - pz) < 3.6)) break; px += best.ex * 3.7 * (k % 2 ? -k : k + 1) / 1; pz += best.ez * 3.7 * (k % 2 ? -k : k + 1); }
+    { const tt = clamp((px - best.ax) * best.ex + (pz - best.az) * best.ez, Math.min(1.95, best.el / 2), Math.max(best.el - 1.95, best.el / 2)); px = best.ax + best.ex * tt; pz = best.az + best.ez * tt; } // keep the whole front on this wall
     used.push([px, pz]);
     BIZ_AT[name] = { px, pz, nx: best.nx, nz: best.nz, ex: best.ex, ez: best.ez, h: best.h };
     const slot = placed % PER, ai = Math.floor(placed / PER); placed++;
@@ -2111,8 +2171,8 @@ function buildBusinesses() {
     const v = P(1, d1, ay - 0.55), w = P(-1, d1, ay - 0.55); awn.tri(w, v, [v[0], v[1] - 0.3, v[2]], ac, false); awn.tri(w, [v[0], v[1] - 0.3, v[2]], [w[0], w[1] - 0.3, w[2]], ac, false);
     // storefront under the sign: dark frame, lit display windows and a door (so no sign floats on a blank wall)
     if (!isFeat(name)) {
-      const Q = (acc, s0, s1, y0, y1, d, c) => { const p = (s, yy) => [px + best.ex * s + best.nx * d, yy, pz + best.ez * s + best.nz * d]; const a = p(s0, y0), b = p(s1, y0), cc = p(s1, y1), e = p(s0, y1); for (const q of [a, b, cc, a, cc, e]) acc.v(q[0], q[1], q[2], best.nx, 0, best.nz, c, 0, 0); };
-      const fc = new THREE.Color(cat === 'bank' ? 0x2a2f36 : hash(placed * 7) < 0.5 ? 0x1f1f22 : 0x3a2b22), gc = new THREE.Color(GLOW[cat] || GLOW.shop).multiplyScalar(0.5 + hash(placed * 13) * 0.2), dc = new THREE.Color(0x15181c);
+      const Q = (acc, s0, s1, y0, y1, d, c) => { const p = (s, yy) => [px + best.ex * s + best.nx * d, yy, pz + best.ez * s + best.nz * d]; const a = p(s0, y0), b = p(s1, y0), cc = p(s1, y1), e = p(s0, y1); const uo = hash(placed * 3 + s0 * 7) * 0.5, U = [[uo, 0], [uo + 0.5, 0], [uo + 0.5, 1], [uo, 1]]; const flip = (best.nx * best.ez - best.nz * best.ex) > 0; const uv = flip ? [U[1], U[0], U[3], U[2]] : U; [[a, uv[0]], [b, uv[1]], [cc, uv[2]], [a, uv[0]], [cc, uv[2]], [e, uv[3]]].forEach(([q, t]) => acc.v(q[0], q[1], q[2], best.nx, 0, best.nz, c, t[0], t[1])); };
+      const fc = new THREE.Color(cat === 'bank' ? 0x2a2f36 : hash(placed * 7) < 0.5 ? 0x1f1f22 : 0x3a2b22), gc = new THREE.Color(GLOW[cat] || GLOW.shop).multiplyScalar(0.85 + hash(placed * 13) * 0.15), dc = new THREE.Color(0x15181c);
       const top = Math.min(ay - 0.3, 2.9);
       Q(sfF, -1.85, 1.85, 0, top + 0.12, 0.07, fc);
       Q(sfG, -1.65, -0.6, 0.55, top - 0.1, 0.13, gc); Q(sfG, 0.6, 1.65, 0.55, top - 0.1, 0.13, gc);
@@ -2132,7 +2192,7 @@ function buildBusinesses() {
     const m = new THREE.Mesh(accs[i].geo(), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: 0xe8e8e8 })); scene.add(m);
   }
   if (!sfF.empty) { const m = new THREE.Mesh(sfF.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m); }
-  if (!sfG.empty) scene.add(new THREE.Mesh(sfG.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide })));
+  if (!sfG.empty) scene.add(new THREE.Mesh(sfG.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, map: shopTex(), toneMapped: false, side: THREE.DoubleSide, color: 0xb8b0a4 })));
   const am = new THREE.Mesh(awn.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); am.castShadow = true; am.receiveShadow = true; scene.add(am);
   console.log('businesses placed', placed);
 }
@@ -2209,12 +2269,18 @@ function michiganTheater(a) { // from photos: tall dark blade sign with white MI
   for (const x of [-4.4, 4.4]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), L(0xe8e4da)); pil.position.set(x, 10.6, 0.3); g.add(pil); const dome = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), L(0xf2f0ea)); dome.position.set(x, 11.1, 0.3); g.add(dome); }
 }
 
+function barberPole(g) { // spinning red, white and blue stripes
+  const t = canvasTex(64, 128, (c, W, H) => { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); for (let i = -4; i < 12; i++) { c.fillStyle = i % 2 ? '#c8102e' : '#1d3a8a'; c.beginPath(); c.moveTo(0, i * 16); c.lineTo(W, i * 16 + 32); c.lineTo(W, i * 16 + 40); c.lineTo(0, i * 16 + 8); c.fill(); } }, true);
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.0, 12), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); p.position.set(-1.95, 2.0, 0.3); g.add(p); poles.push(t);
+}
+const poles = [];
 function featuredFront(a, neon, glow) { // lit display windows, a door and a neon sign behind the glass
   const g = wallFrame(a);
-  const win = glowMat(new THREE.Color(glow || 0xffd9a0).multiplyScalar(0.62));
-  for (const x of [-1.9, 1.9]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.9), win); w.position.set(x, 1.45, 0.22); g.add(w); const fr = new THREE.Mesh(new THREE.BoxGeometry(2.36, 2.06, 0.08), new THREE.MeshLambertMaterial({ color: 0x2b2b2b })); fr.position.set(x, 1.45, 0.1); g.add(fr); }
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), new THREE.MeshLambertMaterial({ color: 0x3a2a20 })); door.position.set(0, 1.1, 0.2); g.add(door);
-  const n = textPanel(1.7, 0.45, neon, 'rgba(0,0,0,0)', '#ff4f8b', '600 64px "Brush Script MT", cursive'); n.material.transparent = true; n.position.set(1.9, 1.75, 0.27); g.add(n);
+  const win = new THREE.MeshBasicMaterial({ map: shopTex(), toneMapped: false, color: new THREE.Color(glow || 0xffd9a0).multiplyScalar(0.78) });
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(3.7, 2.75, 0.08), new THREE.MeshLambertMaterial({ color: 0x2b2b2b })); fr.position.set(0, 1.375, 0.08); g.add(fr);
+  for (const x of [-1.15, 1.15]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.9), win); w.position.set(x, 1.5, 0.2); g.add(w); }
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 2.2), new THREE.MeshLambertMaterial({ color: 0x3a2a20 })); door.position.set(0, 1.1, 0.2); g.add(door);
+  const n = textPanel(1.1, 0.32, neon, 'rgba(0,0,0,0)', '#ff4f8b', '600 64px "Brush Script MT", cursive'); n.material.transparent = true; n.position.set(1.15, 1.95, 0.26); g.add(n);
   return g;
 }
 const FEATURED = [
@@ -2231,6 +2297,27 @@ const FEATURED = [
   [/^Starbucks$/, a => featuredFront(a, 'Coffee', 0xfff0d0)],
   [/^Literati Bookstore$/, a => featuredFront(a, 'Books', 0xffe6c0)],
   [/^Cottage Inn/, a => featuredFront(a, 'Pizza', 0xffe0b0)],
+  [/^Raising Cane's$/, a => featuredFront(a, 'Chicken', 0xffe0b0)],
+  [/^Chipotle$/, a => featuredFront(a, 'Burritos', 0xffd8a8)],
+  [/^Sweetgreen$/, a => featuredFront(a, 'Salads', 0xf3ffe8)],
+  [/^Potbelly/, a => featuredFront(a, 'Sandwiches', 0xffe0b0)],
+  [/^Panera/, a => featuredFront(a, 'Bakery', 0xffe6c0)],
+  [/^Ben & Jerry's$/, a => featuredFront(a, 'Scoops', 0xf6fbff)],
+  [/^Bruegger's/, a => featuredFront(a, 'Bagels', 0xffe6c0)],
+  [/^BO's Bagels$/, a => featuredFront(a, 'Bagels', 0xffe6c0)],
+  [/^Mercy's/, a => featuredFront(a, 'Bistro', 0xffd59a)],
+  [/^Red Hawk/, a => featuredFront(a, 'Bar & Grill', 0xffcf8a)],
+  [/^Wazoo Records$/, a => featuredFront(a, 'Vinyl', 0xffd0f0)],
+  [/^Rally House$/, a => featuredFront(a, 'Go Blue', 0xfff3d0)],
+  [/^Underground Printing/, a => featuredFront(a, 'Michigan gear', 0xfff3d0)],
+  [/^No Thai!$/, a => featuredFront(a, 'Pad Thai', 0xffe0b0)],
+  [/^Taste of India/, a => featuredFront(a, 'Curry', 0xffd59a)],
+  [/^Joe's Pizza$/, a => featuredFront(a, 'Slices', 0xffe0b0)],
+  [/^Pita Kabob/, a => featuredFront(a, 'Kabobs', 0xffe0b0)],
+  [/^Totoro Sushi$/, a => featuredFront(a, 'Sushi', 0xfff0e0)],
+  [/^Slurping Turtle$/, a => featuredFront(a, 'Ramen', 0xffe0b0)],
+  [/^Dascola Barbers$|^Church Street Barbers$/, a => { const g = featuredFront(a, 'Barber', 0xfff6e8); barberPole(g); }],
+  [/^Target( Grocery)?$/, a => featuredFront(a, 'Open', 0xfff4f4)],
 ];
 // ---- Rick's
 const RICKS = { at: null, line: [], slots: [], room: { x: 3200, z: -3200 }, inside: false, queued: -1, qT: 0, people: [], lights: [], grp: null, door: null, beat: null };
@@ -2304,12 +2391,89 @@ function buildLandmarkFronts() { // signature fronts of the big central-campus b
   for (const [name, dx, dz, o] of F) { try { const e = frontEdge(name, dx, dz, 12); if (!e) continue; portico(e, o); done.push(name); } catch (err) { console.warn(name, err); } }
   console.log('landmark fronts', done.length, done.join(', '));
 }
+function openFront(name) { // longest edge of a named building whose outside is open ground (a street or lawn)
+  let bi = -1, ba = 0; for (let i = 0; i < D.B.length; i++) { const b = D.B[i]; if (b[3] < 0 || NAMES[b[3]] !== name) continue; const a = Math.abs(ringArea(b.slice(6))); if (a > ba) { ba = a; bi = i; } }
+  if (bi < 0) return null; const n = (D.B[bi].length - 6) / 2; let best = null;
+  for (let k = 0; k < n; k++) { const e = edgeOf(bi, k); if (e.L < 10) continue; if (insideSolid(e.px + e.nx * 7, e.pz + e.nz * 7, 1) || insideSolid(e.px + e.nx * 2, e.pz + e.nz * 2, 1)) continue; if (!best || e.L > best.L) best = e; }
+  if (best) best.h = D.B[bi][0]; return best;
+}
+function dormFront(name, label, o) { // entrance: stone surround, lit double doors, a canopy and the carved name
+  const e = openFront(name); if (!e) return false; o = o || {};
+  const g = wallFrame(e), L = c => new THREE.MeshLambertMaterial({ color: c }), stone = L(o.stone || 0xd9cfba);
+  const sur = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.2, 0.35), stone); sur.position.set(0, 2.1, 0.17); g.add(sur);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.9), glowMat(0xb88a52)); door.position.set(0, 1.45, 0.36); g.add(door);
+  const mull = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 0.05), L(0x2a2a2a)); mull.position.set(0, 1.45, 0.38); g.add(mull);
+  if (o.arch) { const ar = new THREE.Mesh(new THREE.CircleGeometry(1.3, 18, 0, Math.PI), glowMat(0x9a6a3a)); ar.position.set(0, 2.9, 0.37); g.add(ar); }
+  const can = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.25, 1.8), L(o.canopy || 0x23303e)); can.position.set(0, o.arch ? 4.4 : 3.3, 0.9); g.add(can);
+  const sn = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.06, 1.8), L(0xf4f6f8)); sn.position.set(0, (o.arch ? 4.4 : 3.3) + 0.15, 0.9); g.add(sn);
+  const t = textPanel(Math.min(9, label.length * 0.42 + 1), 0.7, label, o.signBg || '#d9cfba', o.signFg || '#3a3226', '600 44px Georgia, serif'); t.position.set(0, (o.arch ? 4.4 : 3.3) + 1.0, 0.2); g.add(t);
+  for (const sx of [-1.7, 1.7]) { const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), glowMat(0xffe2a8)); lamp.position.set(sx * 1.45, 2.7, 0.5); g.add(lamp); }
+  landmarks[label] = { x: e.px + e.nx * 4, z: e.pz + e.nz * 4, minor: true };
+  return true;
+}
+function buildDorms() {
+  const L = [['East Quadrangle', 'EAST QUAD', { arch: true }], ['West Quadrangle', 'WEST QUAD', { arch: true }], ['South Quadrangle', 'SOUTH QUAD', { canopy: 0x00274c }], ['North Quadrangle', 'NORTH QUAD', { canopy: 0x2e3a44, stone: 0xbfb6a6 }],
+    ['Mosher-Jordan Hall', 'MOSHER-JORDAN', { arch: true }], ['Markley Hall', 'MARKLEY HALL', { canopy: 0x00274c }], ['Stockwell', 'STOCKWELL HALL', { arch: true }], ['Alice Lloyd Hall', 'ALICE LLOYD HALL', {}], ['Couzens Hall', 'COUZENS HALL', { arch: true }],
+    ['Bursley Hall', 'BURSLEY HALL', { canopy: 0x00274c }], ['Martha Cook Building', 'MARTHA COOK', { arch: true, stone: 0xcfc6b2 }], ['Betsy Barbour Residence', 'BETSY BARBOUR', { arch: true }], ['Helen Newberry Residence', 'HELEN NEWBERRY', { arch: true }],
+    ['Fletcher Hall', 'FLETCHER HALL', {}], ['Munger Graduate Residences', 'MUNGER RESIDENCES', { canopy: 0x2e3a44 }], ['Henderson House', 'HENDERSON HOUSE', {}]];
+  let n = 0; for (const [nm, lab, o] of L) { try { if (dormFront(nm, lab, o)) n++; } catch (e) { console.warn(nm, e); } }
+  console.log('dorm fronts', n);
+}
+// ---- Michigan trivia in the Fishbowl (Angell Hall), and Michigan Daily boxes around campus
+const TRIVIA = [
+  ['What year was the University of Michigan founded?', ['1817', '1837', '1855'], 0],
+  ['What is the official name of the Cube on Regents Plaza?', ['Endover', 'The Spinner', 'Monolith'], 0],
+  ['What instrument lives at the top of Burton Memorial Tower?', ['A pipe organ', 'A carillon', 'A gong'], 1],
+  ['Who wrote “The Victors” in 1898?', ['Louis Elbel', 'John Philip Sousa', 'Fielding Yost'], 0],
+  ['On the steps of which building did JFK propose the Peace Corps in 1960?', ['Angell Hall', 'The Michigan Union', 'Hill Auditorium'], 1],
+  ['What happens if you step on the bronze M on the Diag?', ['Free cookies', 'You fail your first blue book exam', 'Good luck all year'], 1],
+  ['Where is the Rock?', ['Washtenaw & Hill', 'State & Liberty', 'Main & William'], 0],
+  ['Michigan Stadium’s official capacity is about…', ['85,000', '107,601', '125,000'], 1],
+  ['The Michigan Daily was founded in…', ['1890', '1925', '1960'], 0],
+  ['Hill Auditorium is named after…', ['Arthur Hill', 'Henry Hill', 'The hill it sits on'], 0],
+];
+let quiz = null;
+function openTrivia() {
+  if (state !== 'play') return; act('trivia'); state = 'choice'; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  const order = TRIVIA.map((q, i) => i).sort(() => Math.random() - 0.5).slice(0, 5); quiz = { order, i: 0, score: 0 };
+  let el = $('#trivia'); if (!el) { el = document.createElement('div'); el.id = 'trivia'; el.className = 'panel'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;max-width:440px;width:calc(100% - 32px);padding:20px;background:rgba(0,39,76,.96);color:#fff;border-radius:14px;border:2px solid #ffcb05;font:15px Inter,system-ui,sans-serif'; document.body.appendChild(el); }
+  el.style.display = 'block'; drawTrivia();
+}
+function drawTrivia() {
+  const el = $('#trivia'), q = TRIVIA[quiz.order[quiz.i]];
+  el.innerHTML = `<div style="color:#ffcb05;font-weight:700;letter-spacing:.08em;font-size:12px">THE FISHBOWL · QUESTION ${quiz.i + 1} OF 5 · SCORE ${quiz.score}</div><div style="font-size:18px;margin:10px 0 14px">${q[0]}</div>` + q[1].map((a, k) => `<button class="btn" data-k="${k}" style="display:block;width:100%;margin:6px 0;text-align:left">${k + 1}. ${a}</button>`).join('') + '<div style="opacity:.7;font-size:12px;margin-top:8px">Press 1, 2 or 3 · Esc to leave</div>';
+  el.querySelectorAll('button').forEach(b => b.onclick = () => answerTrivia(+b.dataset.k));
+}
+function answerTrivia(k) {
+  if (!quiz) return; const q = TRIVIA[quiz.order[quiz.i]], ok = k === q[2]; if (ok) quiz.score++;
+  toast(ok ? 'Correct! Go Blue.' : 'Nope: ' + q[1][q[2]] + '.', 2.5); quiz.i++;
+  if (quiz.i >= 5) { const sc = quiz.score; closeTrivia(); toast(`Fishbowl trivia: ${sc}/5. ` + (sc === 5 ? 'Perfect! You get a free bluebook.' : sc >= 3 ? 'Solid. You’re a real Wolverine.' : 'Go study in the Ugli.'), 5); track('trivia_done', { score: sc }); if (sc === 5) { achieved.add('Trivia master'); store.set('mq.ach', [...achieved]); } }
+  else drawTrivia();
+}
+function closeTrivia() { const el = $('#trivia'); if (el) el.style.display = 'none'; quiz = null; state = 'play'; }
+addEventListener('keydown', e => { if (!quiz) return; if (e.code === 'Escape') { e.stopImmediatePropagation(); closeTrivia(); } const k = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (k !== undefined) answerTrivia(k); }, true);
+const DAILY = ['MICHIGAN BEATS OSU, STUDENTS STORM FIELD', 'SQUIRREL STEALS ENTIRE BAGEL ON DIAG', 'UGLI EXTENDS HOURS FOR FINALS SEASON', 'ROCK REPAINTED FOUR TIMES IN ONE NIGHT', 'RICK’S LINE REACHES CHURCH STREET RECORD', 'SNOWBALL FIGHT ON THE DIAG DRAWS HUNDREDS', 'CUBE SPUN SO HARD IT SQUEAKED, WITNESSES SAY'];
+function buildDailyBoxes() {
+  const spots = [[8, 20], [-150, 40], [-268, 205], [300, 175], [-180, -60], [60, -215]]; const blue = new THREE.MeshLambertMaterial({ color: 0x1f4e9c });
+  const tex = canvasTex(256, 128, (c, W, H) => { c.fillStyle = '#f4f1e6'; c.fillRect(0, 0, W, H); c.fillStyle = '#111'; c.font = '700 22px Georgia, serif'; c.textAlign = 'center'; c.fillText('The Michigan Daily', W / 2, 30); c.fillRect(16, 40, W - 32, 2); c.font = '600 15px Georgia, serif'; c.fillText('MICHIGAN 30, OSU 24', W / 2, 66); c.fillStyle = '#777'; for (let y = 80; y < H - 8; y += 8) c.fillRect(20, y, W - 40, 3); });
+  for (const [x, z] of spots) {
+    if (insideSolid(x, z, 0.5)) continue;
+    const g = new THREE.Group(); g.position.set(x, stadiumH(x, z), z); g.rotation.y = hash(x * 7 + z) * 6.28; scene.add(g);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.0, 0.5), blue); box.position.y = 0.5; g.add(box);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.24), new THREE.MeshLambertMaterial({ map: tex })); win.position.set(0, 0.8, 0.26); g.add(win);
+    const snow = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.06, 0.52), new THREE.MeshLambertMaterial({ color: 0xf4f6f8 })); snow.position.y = 1.03; g.add(snow);
+    interactables.push({ x, z, r: 1.6, label: 'Grab a Michigan Daily', act: () => { act('daily'); toast('The Michigan Daily: “' + DAILY[Math.floor(Math.random() * DAILY.length)] + '”', 5); } });
+  }
+}
 function buildFeatured() {
+  try { buildDailyBoxes(); } catch (e) { console.warn(e); }
+  { const e = frontEdge('Angell Hall', -1, 0, 12); if (e) interactables.push({ x: e.px + e.nx * 5.5, z: e.pz + e.nz * 5.5 + 9, r: 2.6, label: 'Play Fishbowl trivia', act: openTrivia }); }
+  try { buildDorms(); } catch (e) { console.warn(e); }
   try { buildLandmarkFronts(); } catch (e) { console.warn(e); }
   try { buildRoss(); } catch (e) { console.warn(e); }
   try { buildCharleys(); } catch (e) { console.warn(e); }
   try { buildStateTheatreInside(); } catch (e) { console.warn(e); }
-  for (const [re, fn] of FEATURED) for (const n in BIZ_AT) if (re.test(n)) { try { fn(BIZ_AT[n]); } catch (e) { console.warn(e); } break; }
+  for (const [re, fn] of FEATURED) for (const n in BIZ_AT) if (re.test(n)) { try { fn(BIZ_AT[n]); } catch (e) { console.warn(e); } }
   buildRicks();
 }
 function buildRicks() {
@@ -2450,6 +2614,7 @@ function exitRicks() {
   });
 }
 function updateRicks(dt, t) {
+  for (const t of poles) t.offset.y = (t.offset.y + dt * 0.6) % 1;
   for (const b of chasers) for (let i = 0; i < b.length; i++) b[i].material.color.setHex(((i + Math.floor(t * 8)) % 4) ? 0xfff2b0 : 0x5a4a20);
   updateRicksLine(dt);
   if (!RICKS.inside) return;
@@ -2684,6 +2849,50 @@ function collide(p, y, r) {
   return hit;
 }
 const achieved = new Set(store.get('mq.ach', []));
+// ---- Web-slinging: hold R (or the Web button) to shoot a line to the nearest rooftop ahead and swing; let go to fly
+const WEB = { on: false, air: false, a: new THREE.Vector3(), L: 0, vel: new THREE.Vector3(), line: null, used: false };
+function webFire() {
+  if (me.onBike || curRoom() || state !== 'play') return;
+  const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw); let best = null;
+  for (let d = 10; d <= 62 && !best; d += 2.5) for (const side of [0, -5, 5, -10, 10]) {
+    const x = me.pos.x + fx * d - fz * side, z = me.pos.z + fz * d + fx * side;
+    for (const id of near(x, z)) { const s = solids[id]; if (s.top > me.pos.y + 4 && s.top < 160 && s.kind !== 9 && pip(s.f, x, z) && !pip(s.f, me.pos.x, me.pos.z)) { best = [x, Math.min(s.top, me.pos.y + 45), z]; break; } }
+    if (best) break;
+  }
+  if (!best) { toast('Nothing tall enough to swing from here. Try near buildings or trees downtown.', 2.5); return; }
+  WEB.a.set(best[0], best[1], best[2]); WEB.L = me.pos.distanceTo(WEB.a) * 0.9; WEB.on = true;
+  if (!WEB.air) { WEB.vel.set(Math.sin(me.heading) * me.speed, Math.max(me.vy, 2), Math.cos(me.heading) * me.speed); WEB.air = true; }
+  { const hx = WEB.a.x - me.pos.x, hz = WEB.a.z - me.pos.z, hl = Math.hypot(hx, hz) || 1; WEB.vel.x += hx / hl * 9; WEB.vel.z += hz / hl * 9; WEB.vel.y += 5; } // the pull of the line
+  me.grounded = false;
+  if (!WEB.line) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3)); WEB.line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xf4f6ff })); WEB.line.frustumCulled = false; scene.add(WEB.line); }
+  WEB.line.visible = true;
+  if (!WEB.used) { WEB.used = true; act('web_swing'); achieved.add('Web-slinger'); store.set('mq.ach', [...achieved]); toast('Thwip! Hold R to swing, Space to reel in, let go to fly. Steer with WASD.', 5); }
+}
+function webRelease() { if (!WEB.on) return; WEB.on = false; WEB.vel.y += 3.5; if (WEB.line) WEB.line.visible = false; }
+const _wd = new THREE.Vector3();
+function webUpdate(dt, mx, mz, mag, jump) { // returns true while web physics owns the player
+  if (!WEB.air) return false;
+  if (me.onBike || curRoom()) { WEB.air = false; webRelease(); return false; }
+  const v = WEB.vel; v.y -= 22 * dt;
+  if (mag > 0.05) { v.x += mx / mag * 10 * dt; v.z += mz / mag * 10 * dt; }
+  me.pos.addScaledVector(v, dt);
+  if (WEB.on) {
+    if (jump) WEB.L = Math.max(4, WEB.L - 10 * dt);
+    _wd.subVectors(me.pos, WEB.a); const L = _wd.length();
+    if (L > WEB.L) { _wd.multiplyScalar(1 / L); me.pos.copy(WEB.a).addScaledVector(_wd, WEB.L); const vr = v.dot(_wd); if (vr > 0) v.addScaledVector(_wd, -vr); }
+    const hs = Math.hypot(v.x, v.z); if (hs > 0.5 && hs < 28) { v.x *= 1 + 0.35 * dt; v.z *= 1 + 0.35 * dt; }
+  } else { v.x *= Math.exp(-dt * 0.2); v.z *= Math.exp(-dt * 0.2); }
+  const sp = v.length(); if (sp > 42) v.multiplyScalar(42 / sp);
+  me.pos.x = clamp(me.pos.x, WB.x0, WB.x1); me.pos.z = clamp(me.pos.z, WB.z0, WB.z1);
+  if (collide(me.pos, me.pos.y, 0.4)) { v.x *= 0.85; v.z *= 0.85; if (WEB.on) { v.y = Math.max(v.y, 9); WEB.L = Math.max(3, WEB.L - 9 * dt); } } // hit a wall on the line: run up it toward the anchor
+  if (WEB.on && me.pos.y > WEB.a.y - 1.2) { webRelease(); v.y = Math.max(v.y, 4); const hx = WEB.a.x - me.pos.x, hz = WEB.a.z - me.pos.z, hl = Math.hypot(hx, hz) || 1; v.x += hx / hl * 3; v.z += hz / hl * 3; } // pop up onto the roof
+  const g = groundAt(me.pos.x, me.pos.z, me.pos.y);
+  if (me.pos.y <= g) { me.pos.y = g; if (WEB.on) v.y = Math.max(0, v.y); else { WEB.air = false; me.vy = 0; me.grounded = true; me.speed = Math.min(7.8, Math.hypot(v.x, v.z)); return false; } }
+  if (Math.hypot(v.x, v.z) > 0.5) { const want = Math.atan2(v.x, v.z); let d = want - me.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); me.heading += d * Math.min(1, dt * 8); }
+  me.speed = Math.hypot(v.x, v.z); me.vy = v.y; me.grounded = false;
+  if (WEB.on && WEB.line) { const a = WEB.line.geometry.attributes.position; a.setXYZ(0, me.pos.x + Math.sin(me.heading + 0.5) * 0.25, me.pos.y + 1.75, me.pos.z + Math.cos(me.heading + 0.5) * 0.25); a.setXYZ(1, WEB.a.x, WEB.a.y, WEB.a.z); a.needsUpdate = true; }
+  return true;
+}
 function updatePlayer(dt) {
   // input direction relative to camera
   let ix = input.x, iz = input.z;
@@ -2713,17 +2922,21 @@ function updatePlayer(dt) {
     me.lean = lerp(me.lean || 0, -me.steerV * Math.min(1, Math.abs(me.speed) / 7) * 0.32, 1 - Math.exp(-dt * 6));
     me.pos.x += Math.sin(me.heading) * me.speed * dt; me.pos.z += Math.cos(me.heading) * me.speed * dt;
     mode = 'bike';
+  } else if (webUpdate(dt, mx, mz, mag, jump)) {
+    mode = WEB.on ? 'climb' : 'air';
   } else {
     const sp = run ? 7.8 : 4.3; me.speed = mag * sp;
     if (mag > 0.05) { me.pos.x += mx / mag * me.speed * dt; me.pos.z += mz / mag * me.speed * dt; const want = Math.atan2(mx, mz); let d = want - me.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); me.heading += d * Math.min(1, dt * 12); }
   }
+  const webbing = WEB.air;
   const CR = curRoom();
   if (!CR) { me.pos.x = clamp(me.pos.x, WB.x0, WB.x1); me.pos.z = clamp(me.pos.z, WB.z0, WB.z1); }
   else { me.pos.x = clamp(me.pos.x, CR.x - CR.hw + 0.4, CR.x + CR.hw - 0.4); me.pos.z = clamp(me.pos.z, CR.z - CR.hl + 0.4, CR.z + CR.hl - 0.4); if (me.pos.y > CR.jump) { me.pos.y = CR.jump; if (me.vy > 0) me.vy = 0; } }
-  const hit = collide(me.pos, me.pos.y, me.onBike ? 0.5 : 0.33);
+  const hit = webbing ? null : collide(me.pos, me.pos.y, me.onBike ? 0.5 : 0.33);
   if (me.onBike && hit && dt > 0) { const mv = Math.hypot(me.pos.x - prev.x, me.pos.z - prev.z) / dt; me.speed = Math.sign(me.speed) * Math.min(Math.abs(me.speed), mv + 0.5); }
   // climbing: hold jump against a wall
-  if (!me.onBike && hit && jump && mag > 0.1 && hit.top > me.pos.y + 0.6) {
+  if (webbing) { /* web physics already moved us */ }
+  else if (!me.onBike && hit && jump && mag > 0.1 && hit.top > me.pos.y + 0.6) {
     me.climbing = true; me.vy = 0; me.pos.y += 3.4 * dt; mode = 'climb';
     if (me.pos.y > hit.top - 0.1) { me.pos.y = hit.top + 0.05; me.pos.x += mx / mag * 0.7; me.pos.z += mz / mag * 0.7; }
   } else {
@@ -3064,6 +3277,8 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'KeyE') useAction();
+  if (e.code === 'KeyR') webFire();
+  if (e.code === 'KeyT') playerThrow();
   if (e.code === 'KeyJ') skipMission();
   if (e.code === 'KeyB') callBike();
   if (e.code === 'KeyM') openMap();
@@ -3074,7 +3289,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyG' && !me.onBike) { me.emote = 'celebrate'; me.emoteT = 3; }
   if (e.code === 'KeyH') { const kb = $('#keybar'); kb.classList.toggle('hide'); store.set('mq.keybar', !kb.classList.contains('hide')); }
 });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyR') webRelease(); });
 $('#ffSpd').addEventListener('click', e => { e.stopPropagation(); cycleFF(); });
 $('#ffNext').addEventListener('click', e => { e.stopPropagation(); nextPlay(); });
 addEventListener('blur', () => keys.clear());
@@ -3128,6 +3343,8 @@ function setupTouch() {
   hold('#tJump', () => input.jump = true, () => input.jump = false);
   hold('#tRun', b => { input.touchRun = !input.touchRun; b.classList.toggle('on', input.touchRun); });
   hold('#tAct', () => useAction());
+  hold('#tWeb', () => webFire(), () => webRelease());
+  hold('#tSnow', () => playerThrow());
   hold('#tBike', () => { if (me.onBike || (me.bikeOut && me.bike.position.distanceTo(me.pos) < 3)) toggleBike(); else callBike(); });
   hold('#tView', () => { cam.dist = cam.dist > 10 ? 4 : cam.dist > 5 ? 14 : 7; });
   hold('#tMap', () => openMap());
@@ -3239,7 +3456,7 @@ async function boot() {
     await step(1, '');
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
@@ -3278,7 +3495,7 @@ function frame() {
     updatePlayer(dt);
     updateDash(dt);
   }
-  updateCamera(dt); updateSun(); updateSnow(dt, t); updateSquirrels(dt); updateNPCs(dt); updateRicks(dt, t); updateRooms(dt, t);
+  updateCamera(dt); updateSun(); updateSnow(dt, t); updateSquirrels(dt); updateNPCs(dt); updateRicks(dt, t); updateRooms(dt, t); updateSnowballs(dt); updateBells(dt);
   if ((visT -= dt) < 0) { visT = 0.4; updateChunkVis(); }
   if ((hudT -= dt) < 0) {
     hudT = 0.25; updateFFUI();
