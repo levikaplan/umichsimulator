@@ -2207,7 +2207,7 @@ function glowMat(c) { return new THREE.MeshBasicMaterial({ color: c, toneMapped:
 function wallFrame(a) { // local frame on a storefront wall: x along the wall, z out of the wall
   const g = new THREE.Group(); g.position.set(a.px, 0, a.pz); g.rotation.y = Math.atan2(a.nx, a.nz); scene.add(g); return g;
 }
-function textPanel(w, h, txt, bg, fg, font) { return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(512, Math.round(512 * h / w), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = fg; g.font = font || `700 ${Math.round(H * 0.62)}px Oswald, Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, H / 2 + 2); }) })); }
+function textPanel(w, h, txt, bg, fg, font) { return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(512, Math.round(512 * h / w), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = fg; g.font = font || `700 ${Math.round(H * 0.62)}px Oswald, Impact, sans-serif`; for (let k = 0; k < 30 && g.measureText(txt).width > W * 0.94; k++) g.font = g.font.replace(/(\d+(?:\.\d+)?)px/, (m, n) => Math.max(8, n * 0.92).toFixed(1) + 'px'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, H / 2 + 2); }) })); }
 function marquee(a, title, lines, vertical) {
   const g = wallFrame(a);
   // vertical blade sign with chaser bulbs
@@ -2330,7 +2330,7 @@ function curtainWall(w, h, lit) { // glass curtain wall: blue-grey panes, dark m
   }) });
 }
 function edgeOf(bi, k) { const f = D.B[bi].slice(6), n = f.length / 2, ax = f[2 * k], az = f[2 * k + 1], bx = f[2 * ((k + 1) % n)], bz = f[2 * ((k + 1) % n) + 1], L = Math.hypot(bx - ax, bz - az); let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += f[2 * i]; cz += f[2 * i + 1]; } cx /= n; cz /= n; let nx = (bz - az) / L, nz = -(bx - ax) / L; const px = (ax + bx) / 2, pz = (az + bz) / 2; if ((px - cx) * nx + (pz - cz) * nz < 0) { nx = -nx; nz = -nz; } return { px, pz, nx, nz, L }; }
-function findB(name, x, z) { let best = -1, bd = 1e9; for (let i = 0; i < D.B.length; i++) { const b = D.B[i]; if (b[3] < 0 || NAMES[b[3]] !== name) continue; const d = Math.hypot(b[6] - x, b[7] - z); if (d < bd) { bd = d; best = i; } } return best; }
+function findB(name, x, z) { let best = -1, bd = 1e9; for (let i = 0; i < D.B.length; i++) { const b = D.B[i]; if (b[3] < 0 || NAMES[b[3]].replace(/\u00a0/g, ' ') !== name.replace(/\u00a0/g, ' ')) continue; const d = Math.hypot(b[6] - x, b[7] - z); if (d < bd) { bd = d; best = i; } } return best; }
 function buildRoss() { // Stephen M. Ross School of Business (2009): buff brick and limestone with the tall glass Winter Garden on Tappan; Blau Hall (2016): pale stone and glass on Monroe
   const L = c => new THREE.MeshLambertMaterial({ color: c });
   const rb = findB('Ross School of Business Building', 40, 490);
@@ -2357,7 +2357,7 @@ function buildRoss() { // Stephen M. Ross School of Business (2009): buff brick 
   }
 }
 function frontEdge(name, dx, dz, minL) { // the facade of a named building facing a direction: the outermost long edge that faces it
-  let bi = -1, ba = 0; for (let i = 0; i < D.B.length; i++) { const b = D.B[i]; if (b[3] < 0 || NAMES[b[3]] !== name) continue; const a = Math.abs(ringArea(b.slice(6))); if (a > ba) { ba = a; bi = i; } }
+  let bi = -1, ba = 0; for (let i = 0; i < D.B.length; i++) { const b = D.B[i]; if (b[3] < 0 || NAMES[b[3]].replace(/\u00a0/g, ' ') !== name.replace(/\u00a0/g, ' ')) continue; const a = Math.abs(ringArea(b.slice(6))); if (a > ba) { ba = a; bi = i; } }
   if (bi < 0) return null; const f = D.B[bi].slice(6), n = f.length / 2; let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += f[2 * i]; cz += f[2 * i + 1]; } cx /= n; cz /= n;
   let best = null, bs = -1e9;
   for (let k = 0; k < n; k++) { const e = edgeOf(bi, k); if (e.L < (minL || 12) || e.nx * dx + e.nz * dz < 0.8) continue; const sc = e.px * dx + e.pz * dz; if (sc > bs) { bs = sc; best = e; } }
@@ -2392,7 +2392,7 @@ function buildLandmarkFronts() { // signature fronts of the big central-campus b
   console.log('landmark fronts', done.length, done.join(', '));
 }
 function openFront(name) { // longest edge of a named building whose outside is open ground (a street or lawn)
-  let bi = -1, ba = 0; for (let i = 0; i < D.B.length; i++) { const b = D.B[i]; if (b[3] < 0 || NAMES[b[3]] !== name) continue; const a = Math.abs(ringArea(b.slice(6))); if (a > ba) { ba = a; bi = i; } }
+  let bi = -1, ba = 0; for (let i = 0; i < D.B.length; i++) { const b = D.B[i]; if (b[3] < 0 || NAMES[b[3]].replace(/\u00a0/g, ' ') !== name.replace(/\u00a0/g, ' ')) continue; const a = Math.abs(ringArea(b.slice(6))); if (a > ba) { ba = a; bi = i; } }
   if (bi < 0) return null; const n = (D.B[bi].length - 6) / 2; let best = null;
   for (let k = 0; k < n; k++) { const e = edgeOf(bi, k); if (e.L < 10) continue; if (insideSolid(e.px + e.nx * 7, e.pz + e.nz * 7, 1) || insideSolid(e.px + e.nx * 2, e.pz + e.nz * 2, 1)) continue; if (!best || e.L > best.L) best = e; }
   if (best) best.h = D.B[bi][0]; return best;
@@ -2418,6 +2418,18 @@ function buildDorms() {
     ['Fletcher Hall', 'FLETCHER HALL', {}], ['Munger Graduate Residences', 'MUNGER RESIDENCES', { canopy: 0x2e3a44 }], ['Henderson House', 'HENDERSON HOUSE', {}]];
   let n = 0; for (const [nm, lab, o] of L) { try { if (dormFront(nm, lab, o)) n++; } catch (e) { console.warn(nm, e); } }
   console.log('dorm fronts', n);
+  const U = [['Shapiro Undergraduate Library', 'SHAPIRO LIBRARY · THE UGLI', { canopy: 0x2e3a44 }], ['Mason Hall', 'MASON HALL', {}], ['Haven Hall', 'HAVEN HALL', {}], ['Tisch Hall', 'TISCH HALL', {}],
+    ['East Hall', 'EAST HALL', { arch: true }], ['Department of Chemistry Building', 'CHEMISTRY', { arch: true }], ['Weiser Hall', 'WEISER HALL', { canopy: 0x2e3a44 }], ['Ruthven Building', 'RUTHVEN BUILDING', { arch: true }],
+    ['Robben W. and Aldyth L. Fleming Building', 'FLEMING ADMINISTRATION', {}], ['Duderstadt Center', 'DUDERSTADT CENTER', { canopy: 0x2e3a44 }], ['Pierpont Commons', 'PIERPONT COMMONS', { canopy: 0x00274c }],
+    ['Crisler Center', 'CRISLER CENTER', { canopy: 0x00274c }], ['Schembechler Hall', 'SCHEMBECHLER HALL', { canopy: 0x00274c }], ['Chrysler Center', 'CHRYSLER CENTER', { canopy: 0x2e3a44 }], ['Bob and Betty Beyster Building', 'BEYSTER BUILDING', { canopy: 0x2e3a44 }],
+    ['Randall Lab', 'RANDALL LABORATORY', { arch: true }], ['Lorch Hall', 'LORCH HALL', { arch: true }], ['Lane Hall', 'LANE HALL', { arch: true }], ['Power Center for the Performing Arts', 'POWER CENTER', { canopy: 0x2e3a44 }],
+    ['School of Education Building', 'SCHOOL OF EDUCATION', { arch: true }], ['Kelsey Museum of Archaeology', 'KELSEY MUSEUM', { arch: true }], ['Undergraduate Science Building', 'UNDERGRADUATE SCIENCE', { canopy: 0x2e3a44 }],
+    ['Biological Sciences Building', 'BIOLOGICAL SCIENCES', { canopy: 0x2e3a44 }], ['Modern Languages Building', 'MODERN LANGUAGES', {}], ['College of Literature, Science, and the Arts', 'LSA BUILDING', {}],
+    ['Trotter Multicultural Center', 'TROTTER CENTER', { canopy: 0x00274c }], ['Bentley Historical Library', 'BENTLEY LIBRARY', {}], ['Earl V. Moore Building', 'MOORE BUILDING · MUSIC', {}],
+    ['Walgreen Drama Center', 'WALGREEN DRAMA CENTER', { canopy: 0x2e3a44 }], ['Ford Motor Company Robotics Building', 'FORD ROBOTICS', { canopy: 0x2e3a44 }], ['Gerald R. Ford School of Public Policy - Weill Hall', 'FORD SCHOOL · WEILL HALL', { canopy: 0x2e3a44 }],
+    ['Palmer Commons', 'PALMER COMMONS', { canopy: 0x2e3a44 }], ['Hutchins Hall', 'HUTCHINS HALL', { arch: true, stone: 0xaaa292 }], ['West Hall', 'WEST HALL', { arch: true }], ['Herbert H. Dow Building', 'H. H. DOW BUILDING', {}]];
+  let u = 0; for (const [nm, lab, o] of U) { try { if (dormFront(nm, lab, o)) u++; } catch (e) { console.warn(nm, e); } }
+  console.log('university fronts', u, 'of', U.length);
 }
 // ---- Michigan trivia in the Fishbowl (Angell Hall), and Michigan Daily boxes around campus
 const TRIVIA = [
