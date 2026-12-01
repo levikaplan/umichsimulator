@@ -351,8 +351,10 @@ function golfAddress(snap) {
   if (GOLF.mode === 'cart') { const a = GOLF.aim, b = GOLF.ball; GOLF.cart.position.set(b.x - Math.cos(a) * 3.2 - Math.sin(a) * 2, courseH(b.x, b.z), b.z + Math.sin(a) * 3.2 - Math.cos(a) * 2); GOLF.cart.rotation.y = a; GOLF.cartDriver.visible = false; }
   golfPlaceMe(); try { if (document.exitPointerLock && locked()) document.exitPointerLock(); } catch (e) {}
 }
-function golfPlaceMe() { const a = GOLF.aim, b = GOLF.ball, putt = GOLF.club === PUTTER; me.pos.set(b.x - Math.sin(a) * 0.9, courseH(b.x, b.z), b.z - Math.cos(a) * 0.9); me.vy = 0; me.heading = a; cam.yaw = a + Math.PI;
-  if (putt) { GOLF.hideMe = true; GOLF.cam = new THREE.Vector3(b.x, b.y - 0.15, b.z); cam.pitch = 0.2; cam.dist = Math.min(5.5, 2.4 + pinDist() * 0.12); } else { GOLF.hideMe = false; GOLF.cam = null; cam.pitch = 0.14; cam.dist = 6; } cam.snap = true; }
+function golfPlaceMe() { const a = GOLF.aim, b = GOLF.ball, putt = GOLF.club === PUTTER, lx = Math.cos(a), lz = -Math.sin(a), st = putt ? 0.6 : GOLF.club <= 2 ? 0.92 : 0.82;
+  me.pos.set(b.x + lx * st - Math.sin(a) * 0.08, courseH(b.x, b.z), b.z + lz * st - Math.cos(a) * 0.08); me.vy = 0; me.heading = Math.atan2(-lx, -lz); cam.yaw = a + Math.PI; GOLF.hideMe = false;
+  if (putt) { GOLF.cam = new THREE.Vector3(b.x + lx * 0.25, b.y - 0.05, b.z + lz * 0.25); cam.pitch = 0.26; cam.dist = Math.min(6, 3.4 + pinDist() * 0.1); }
+  else { GOLF.cam = new THREE.Vector3(b.x + lx * 0.4, b.y + 0.45, b.z + lz * 0.4); cam.pitch = 0.14; cam.dist = 6.5; } cam.snap = true; }
 function golfQuit() { GOLF.drive = null; GOLF.walkTo = null; GOLF.on = false; GOLF.lock = false; GOLF.phase = 'off'; GOLF.cam = null; GOLF.hideMe = false; [GOLF.ballM, GOLF.aimLine, GOLF.ring, GOLF.beacon, GOLF.cart, GOLF.trail, GOLF.landM].forEach(m => m && (m.visible = false)); $('#golfUI').classList.add('hide'); $('#golfCard').classList.add('hide'); $('#swingPad').classList.add('hide'); holeMapOpen(false); SWP.show = false; SWP.ph = null; }
 function golfStepAway() { if (GOLF.phase !== 'address' || SWP.ph) return; GOLF.phase = 'walk'; GOLF.lock = false; GOLF.away = true; GOLF.hideMe = false; GOLF.cam = null; toast('Stepped away. Walk back to your ball and you’ll be set up to hit.', 3); }
 function golfSwing() {
@@ -362,7 +364,7 @@ function golfSwing() {
 }
 function golfHit(pw, path) {
   const c = CLUBS[GOLF.club], putt = GOLF.club === PUTTER, lie = GOLF.lie, b = GOLF.ball;
-  GOLF.s++; GOLF.prev.copy(b); me.emote = 'throw'; me.emoteT = 0.6; act(putt ? 'golf_putt' : 'golf_shot');
+  GOLF.s++; GOLF.prev.copy(b); GOLF.lastPutt = putt; GOLF.ftT = 0; act(putt ? 'golf_putt' : 'golf_shot'); if (GOLF.arrows) GOLF.arrows.visible = false;
   const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
   let dist, apex, roll, err;
   const pR = (path || 0) * Math.PI / 180, mouse = path != null; let curve = 0;
@@ -392,7 +394,7 @@ function golfUpdate(dt) {
   if (!GD) return;
   // the course is snow-free
   if (snow) { const oc = !curRoom() && onCourse(camera.position.x, camera.position.z); snow.visible = !oc && !curRoom(); }
-  if (GOLF.play) GOLF.play.r = GOLF.on ? 0 : 4; document.body.classList.toggle('golfing', GOLF.on);
+  slopeArrows(dt); golfPose(dt); if (GOLF.play) GOLF.play.r = GOLF.on ? 0 : 4; document.body.classList.toggle('golfing', GOLF.on);
   if (!GOLF.on) return;
   const h = GD.holes[GOLF.hole], b = GOLF.ball, [px, pz] = h.pin;
   if (GOLF.phase !== 'holed') { GOLF.ballM.position.copy(b); GOLF.ballM.position.y = Math.max(b.y, courseH(b.x, b.z) + 0.25); }
@@ -401,7 +403,7 @@ function golfUpdate(dt) {
   if (GOLF.phase === 'walk' && !GOLF.drive) { const dd = Math.hypot(me.pos.x - b.x, me.pos.z - b.z); if (GOLF.away && dd > 4.5) GOLF.away = false;
     if (!GOLF.away && dd < 2.6 && !me.onBike) { golfAddress(); toast('Ready to hit. Swing on the pad: press, pull down, push up through the ball.', 3); } }
   GOLF.flags.forEach((f, i) => { f.rotation.y = Math.sin(performance.now() / 600 + i) * 0.4; });
-  if (GOLF.phase === 'walk' && GOLF.mode === 'cart' && !GOLF.drive && !GOLF.walkTo) { let tx, tz; const g = holeGreen(GOLF.hole);
+  if (GOLF.phase === 'walk' && GOLF.mode === 'cart' && !GOLF.drive && !GOLF.walkTo && !(GOLF.lastPutt && GOLF.lie === 'green')) { let tx, tz; const g = holeGreen(GOLF.hole);
     if (GOLF.lie === 'green' && g) { let ux = me.pos.x - b.x, uz = me.pos.z - b.z; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L; tx = b.x; tz = b.z; for (let i = 0; i < 90 && (pip(g, tx, tz) || Math.hypot(tx - b.x, tz - b.z) < 3); i++) { tx += ux; tz += uz; } tx += ux * 5; tz += uz * 5; }
     else { const a0 = Math.atan2(b.x - me.pos.x, b.z - me.pos.z); tx = b.x - Math.sin(a0) * 4; tz = b.z - Math.cos(a0) * 4; }
     const a = Math.atan2(tx - me.pos.x, tz - me.pos.z), d = Math.hypot(tx - me.pos.x, tz - me.pos.z); GOLF.drive = { from: me.pos.clone(), a, d, tx, tz, t: 0, T: clamp(d / 11, 0.8, 6), green: GOLF.lie === 'green' }; GOLF.hideMe = true; GOLF.cart.visible = true; GOLF.cartDriver.visible = true; }
@@ -432,7 +434,7 @@ function golfUpdate(dt) {
         const ck = CLUBS[GOLF.club], iron = ck[2] >= 0.18; let rl = lie === 'green' ? F.roll * (iron ? 0.9 : 1.3) + 1 : lie === 'bunker' ? 0 : lie === 'rough' ? F.roll * 0.55 + 1 : F.roll * 1.15 + 2;
         if (lie === 'green' && iron) { const gg = GD.greenF.find(f => pip(f, F.land.x, F.land.z)); if (gg) { let last = 0; for (let t = 0.5; t <= rl; t += 0.5) { if (pip(gg, F.land.x + Math.sin(F.a) * t, F.land.z + Math.cos(F.a) * t)) last = t; else break; } if (last < rl) rl = Math.max(0, last - 0.8); } }
         { const v0 = Math.sqrt(2 * (ROLLFR[lie] || 2) * Math.max(0, rl)); F.stage = 'roll'; F.t = 0; F.px = F.land.x; F.pz = F.land.z; F.vx = Math.sin(F.a) * v0; F.vz = Math.cos(F.a) * v0; }
-        const ci = closestOnSeg(F.from.x, F.from.z, F.land.x, F.land.z, px, pz); if (Math.hypot(F.land.x - px, F.land.z - pz) < 0.35) { b.set(px, courseH(px, pz), pz); return golfHoled(); } } }
+        const ci = closestOnSeg(F.from.x, F.from.z, F.land.x, F.land.z, px, pz); if (Math.hypot(F.land.x - px, F.land.z - pz) < 0.12) { b.set(px, courseH(px, pz), pz); return golfHoled(); } } }
     else { let res = null; const n = 4, hh = dt / n;
       for (let k = 0; k < n && !res; k++) { const ox = F.px, oz = F.pz; res = rollStep(F, hh); const sp = Math.hypot(F.vx, F.vz), ci = closestOnSeg(ox, oz, F.px, F.pz, px, pz);
         if (ci.d < 0.085 && sp < 1.35) { b.set(px, courseH(px, pz), pz); return golfHoled(); }
@@ -450,7 +452,7 @@ function golfLanded(lie) {
   if (!GOLF.restDone) { GOLF.fly = null; GOLF.phase = 'rest'; GOLF.restT = 1.6; GOLF.restLie = lie; GOLF.cam = b.clone(); cam.dist = 13; cam.pitch = 0.42; return; }
   GOLF.restDone = false; GOLF.fly = null; GOLF.cam = null;
   const shotYd = Math.round(Math.hypot(b.x - GOLF.prev.x, b.z - GOLF.prev.z) * YD), landX = b.x, landZ = b.z;
-  if (GOLF.landM) { GOLF.landM.position.set(b.x, courseH(b.x, b.z) + 0.16, b.z); GOLF.landM.visible = true; }
+  if (GOLF.landM) { GOLF.landM.position.set(b.x, courseH(b.x, b.z) + 0.16, b.z); GOLF.landM.visible = !GOLF.lastPutt && golfLie(b.x, b.z) !== 'green'; }
   if (lie === 'water' || lie === 'ob') { GOLF.s++; toast(lie === 'water' ? 'Splash! In the water. Penalty stroke, take a drop.' : 'Out of bounds! Stroke and distance.', 3.5);
     if (lie === 'water') { const d = new THREE.Vector3().subVectors(GOLF.prev, b); for (let k = 0; k < 60 && golfLie(b.x, b.z) === 'water'; k++) b.addScaledVector(d.normalize(), 3); } else b.copy(GOLF.prev);
     b.y = courseH(b.x, b.z) + 0.25; GOLF.lie = golfLie(b.x, b.z); GOLF.shots.push({ x: landX, z: landZ, pen: true, yd: shotYd, lie }); }
@@ -461,7 +463,8 @@ function golfLanded(lie) {
   if (GOLF.lie === 'green' && pinDist() < 0.6) { GOLF.s++; toast('Tap-in.', 1.5); b.set(h.pin[0], courseH(h.pin[0], h.pin[1]), h.pin[1]); return golfHoled(); }
   if (GOLF.s >= 10) { toast('Pick it up: that one is a 10. Next hole.', 3); GOLF.card[GOLF.hole] = 10; return setTimeout(golfNext, 1800); }
   const yd = Math.round(pinDist() * YD); if (lie !== 'water' && lie !== 'ob') toast(`${shotYd} yd shot · ` + ({ green: `On the green, ${Math.round(pinDist() * 3.28)} ft from the hole.`, fairway: `Fairway, ${yd} yds to the pin.`, rough: `In the rough, ${yd} yds to the pin.`, bunker: `Bunker! ${yd} yds out. Wedges get out best.`, tee: `${yd} yds to the pin.` }[GOLF.lie] || ''), 3.2);
-  if (GOLF.mode === 'cart') { GOLF.phase = 'walk'; GOLF.lock = true; }
+  if (GOLF.mode === 'cart' && GOLF.lastPutt && GOLF.lie === 'green') { const a2 = golfAim(), sx = b.x - Math.sin(a2) * 0.9, sz = b.z - Math.cos(a2) * 0.9; GOLF.phase = 'walk'; GOLF.lock = true; GOLF.walkTo = { fx: me.pos.x, fz: me.pos.z, tx: sx, tz: sz, t: 0, T: Math.max(0.5, Math.hypot(sx - me.pos.x, sz - me.pos.z) / 3.2) }; }
+  else if (GOLF.mode === 'cart') { GOLF.phase = 'walk'; GOLF.lock = true; }
   else if (Math.hypot(me.pos.x - b.x, me.pos.z - b.z) < 4) golfAddress(); else { GOLF.phase = 'walk'; GOLF.lock = false; }
 }
 function golfHoled() {
@@ -598,6 +601,39 @@ function clubFor(dm) { const y = dm * YD * (GOLF.lie === 'rough' ? 1.12 : GOLF.l
   $('#hmClose').onclick = e => { e.stopPropagation(); holeMapOpen(false); };
   $('#gMapB').onclick = e => { e.stopPropagation(); holeMapOpen(); };
 })();
+function golfClub() {
+  const show = GOLF.on && GOLF.pose != null && !GOLF.hideMe, el = me.mesh && me.mesh.userData.elbows && me.mesh.userData.elbows[0];
+  if (!GOLF.clubM) { const g = new THREE.Group(), sh = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 1, 6), new THREE.MeshLambertMaterial({ color: 0xc9ccd1 })); sh.position.y = -0.5; g.add(sh);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.22, 6), new THREE.MeshLambertMaterial({ color: 0x111111 })); grip.position.y = -0.08; g.add(grip);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.13), new THREE.MeshLambertMaterial({ color: 0x2b2e33 })); hd.position.set(0, -1, 0.05); g.add(hd); GOLF.clubParts = { sh, hd }; GOLF.clubM = g; }
+  if (!el) return; if (GOLF.clubM.parent !== el) { el.add(GOLF.clubM); GOLF.clubM.position.set(0, -0.3, 0.02); }
+  GOLF.clubM.visible = show; if (!show) return;
+  const L = GOLF.club === PUTTER ? 0.78 : GOLF.club === 0 ? 1.12 : GOLF.club <= 3 ? 1.04 : 0.95; GOLF.clubParts.sh.scale.y = L; GOLF.clubParts.sh.position.y = -L / 2; GOLF.clubParts.hd.position.y = -L;
+  GOLF.clubParts.hd.scale.set(GOLF.club === 0 ? 1.8 : GOLF.club <= 3 ? 1.4 : 1, GOLF.club === 0 ? 1.4 : 1, GOLF.club === PUTTER ? 0.9 : 1);
+  GOLF.clubM.rotation.x = GOLF.club === PUTTER ? 0.35 : 0.5; }
+function golfPose(dt) {
+  if (!GOLF.on) { GOLF.pose = null; return; }
+  if (GOLF.phase === 'address') { const H2 = ($('#swingPad canvas').getBoundingClientRect().height || 300) * 0.72;
+    if (SWP.ph === 'back') GOLF.pose = -clamp((SWP.by - SWP.sy) / H2, 0, 1.05);
+    else if (SWP.ph === 'down') { const top = clamp((SWP.by - SWP.sy) / H2, 0, 1.05), cur = SWP.pts.length ? SWP.pts[SWP.pts.length - 1][1] : SWP.by, prog = clamp((SWP.by - cur) / Math.max(1, SWP.by - SWP.sy), 0, 1); GOLF.pose = -top * (1 - prog); }
+    else GOLF.pose = 0; }
+  else if (GOLF.phase === 'fly' || GOLF.phase === 'rest') { GOLF.ftT = (GOLF.ftT || 0) + dt; GOLF.pose = GOLF.lastPutt ? Math.min(0.6, GOLF.ftT / 0.25 * 0.6) : Math.min(1, GOLF.ftT / 0.3); }
+  else GOLF.pose = null; }
+function slopeArrows(dt) {
+  const show = GOLF.on && GOLF.phase === 'address' && GOLF.club === PUTTER && GOLF.lie === 'green';
+  if (!show) { if (GOLF.arrows) GOLF.arrows.visible = false; return; }
+  const b = GOLF.ball, h = GD.holes[GOLF.hole], key = GOLF.hole + ':' + Math.round(b.x) + ':' + Math.round(b.z);
+  if (!GOLF.arrows) { const sh = new THREE.Shape(); sh.moveTo(0, 0.32); sh.lineTo(0.2, 0); sh.lineTo(0.12, 0); sh.lineTo(0, 0.19); sh.lineTo(-0.12, 0); sh.lineTo(-0.2, 0); sh.closePath();
+    const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); GOLF.arrowG = g; GOLF.arrowM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }); GOLF.arrows = new THREE.Group(); scene.add(GOLF.arrows); }
+  if (GOLF.arrowKey !== key) { GOLF.arrowKey = key; while (GOLF.arrows.children.length) GOLF.arrows.remove(GOLF.arrows.children[0]); GOLF.arrowList = [];
+    const g = holeGreen(GOLF.hole), cx = (b.x + h.pin[0]) / 2, cz = (b.z + h.pin[1]) / 2, R = Math.max(6, pinDist() / 2 + 5);
+    for (let x = cx - R; x <= cx + R; x += 1.6) for (let z = cz - R; z <= cz + R; z += 1.6) { const jx = x + (hash(x * 3 + z) - 0.5) * 0.6, jz = z + (hash(z * 5 - x) - 0.5) * 0.6; if (!g || !pip(g, jx, jz)) continue; if (Math.hypot(jx - b.x, jz - b.z) < 0.6 || Math.hypot(jx - h.pin[0], jz - h.pin[1]) < 0.5) continue;
+      const [gx, gz] = slopeAt(jx, jz), m = Math.hypot(gx, gz); if (m < 0.003) continue; const dx = -gx / m, dz = -gz / m;
+      const a = new THREE.Mesh(GOLF.arrowG, GOLF.arrowM); a.rotation.y = Math.atan2(dx, dz); const sc = 0.7 + Math.min(1, m / 0.03) * 0.8; a.scale.setScalar(sc); GOLF.arrows.add(a); GOLF.arrowList.push({ a, x: jx, z: jz, dx, dz, sp: 0.25 + Math.min(1, m / 0.03) * 0.6, ph: hash(jx + jz * 7) }); } }
+  GOLF.arrows.visible = true; const t = performance.now() / 1000;
+  for (const o of GOLF.arrowList) { const f = (t * o.sp + o.ph) % 1, x = o.x + o.dx * (f - 0.5) * 1.2, z = o.z + o.dz * (f - 0.5) * 1.2; o.a.position.set(x, courseH(x, z) + 0.19, z); }
+  GOLF.arrowM.opacity = 0.55;
+}
 function golfUI() {
   const h = GD.holes[GOLF.hole], c = CLUBS[GOLF.club], putt = GOLF.club === PUTTER, d = pinDist();
   const top = `Hole ${h.n} · Par ${h.par} · ${h.yd} yds · Stroke ${GOLF.s + 1}`;
@@ -605,7 +641,7 @@ function golfUI() {
   const mid = `${putt || GOLF.lie === 'green' ? Math.round(d * 3.28) + ' ft' : Math.round(d * YD) + ' yds' + plT} to the pin · ${GOLF.lie[0].toUpperCase() + GOLF.lie.slice(1)}` + (GOLF.phase === 'walk' ? (GOLF.mode === 'cart' ? ' · driving to your ball' : ` · walk to your ball, follow the yellow beam (${Math.round(Math.hypot(me.pos.x - GOLF.ball.x, me.pos.z - GOLF.ball.z))} m)`) : GOLF.phase === 'address' ? ' · ready, swing on the pad' : '');
   if ($('#gTop').textContent !== top) $('#gTop').textContent = top; if ($('#gMid').textContent !== mid) $('#gMid').textContent = mid;
   { const fb = GOLF.lie === 'green' ? null : greenFB(); let t = fb ? `Front ${Math.round(fb.f * YD)} · Pin ${Math.round(d * YD)} · Back ${Math.round(fb.b * YD)} yds` : '';
-    if (putt && GOLF.phase === 'address') { const mx = (GOLF.ball.x + h.pin[0]) / 2, mz = (GOLF.ball.z + h.pin[1]) / 2, [gx, gz] = slopeAt(mx, mz), a = GOLF.aim, along = gx * Math.sin(a) + gz * Math.cos(a), cross = -(gx * -Math.cos(a) + gz * Math.sin(a));
+    if (false) { const mx = (GOLF.ball.x + h.pin[0]) / 2, mz = (GOLF.ball.z + h.pin[1]) / 2, [gx, gz] = slopeAt(mx, mz), a = GOLF.aim, along = gx * Math.sin(a) + gz * Math.cos(a), cross = -(gx * -Math.cos(a) + gz * Math.sin(a));
       t = `Read: ${Math.abs(along) < 0.003 ? 'flat' : along > 0 ? 'uphill ' + (along * 100).toFixed(1) + '%' : 'downhill ' + (-along * 100).toFixed(1) + '%'} · ${Math.abs(cross) < 0.003 ? 'straight' : 'breaks ' + (cross > 0 ? 'right' : 'left') + ' (' + (Math.abs(cross) * 100).toFixed(1) + '% side slope)'}`; } if ($('#gDist').textContent !== t) $('#gDist').textContent = t; if ($('#gLast').textContent !== (GOLF.last || '')) $('#gLast').textContent = GOLF.last || ''; }
   if (HM.open && (HM.tick = (HM.tick || 0) + 1) % 6 === 0) drawHoleMap();
   const cl = putt ? 'Putter' : `${c[0]} · ${c[1]} yds`; if ($('#gClub').textContent !== cl) $('#gClub').textContent = cl;
@@ -1961,6 +1997,11 @@ function makePerson(o) {
 // Pose targets: hips (hl,hr), knees (kl,kr), shoulders x (al,ar) and z spread (sl,sr), elbows (el,er), body lean (lean), body drop (dy), body roll (roll)
 function poseFor(u, speed, dt, mode, k) {
   const P = { hl: 0, hr: 0, kl: 0, kr: 0, al: 0, ar: 0, sl: 0, sr: 0, el: -0.15, er: -0.15, lean: 0, dy: 0, roll: 0, pitch: 0 };
+  if (mode === 'golf' || mode === 'putt') { const putt = mode === 'putt', amp = putt ? 0.32 : 1.95;
+    P.hl = P.hr = putt ? -0.18 : -0.28; P.kl = P.kr = putt ? 0.25 : 0.4; P.dy = putt ? -0.05 : -0.08; P.lean = putt ? 0.55 : 0.42;
+    P.al = P.ar = putt ? -0.62 : -0.5; P.el = P.er = -0.12; P.sl = -0.3 + k * amp; P.sr = 0.3 + k * amp;
+    if (!putt && k > 0.6) { P.lean = 0.42 - (k - 0.6) * 0.8; P.hr = -0.28 - (k - 0.6) * 0.6; P.kr = 0.4 + (k - 0.6) * 0.8; }
+    return P; }
   const ph = u.phase;
   if (mode === 'bike') { P.hl = -1.1 + Math.sin(ph) * 0.5; P.hr = -1.1 - Math.sin(ph) * 0.5; P.kl = 1.3 - Math.sin(ph) * 0.5; P.kr = 1.3 + Math.sin(ph) * 0.5; P.al = P.ar = -1.0; P.el = P.er = -0.3; P.lean = 0.25; return P; }
   if (mode === 'climb') { const s = Math.sin(ph * 1.6); P.hl = -0.6 + s * 0.5; P.hr = -0.6 - s * 0.5; P.kl = 0.9; P.kr = 0.9; P.al = -2.6 + s * 0.5; P.ar = -2.6 - s * 0.5; return P; }
@@ -1993,7 +2034,7 @@ const _fv = new THREE.Vector3();
 function animatePerson(p, speed, dt, mode, k) {
   const u = p.userData; u.phase += dt * (mode === 'bike' ? 7 : mode === 'celebrate' ? 6 : 2.2 + Math.min(speed, 9) * 1.45);
   const P = poseFor(u, speed, dt, mode, k || 0);
-  const f = u.cur ? 1 - Math.exp(-dt * (mode === 'throw' || mode === 'kick' ? 30 : 14)) : 1; u.cur = true;
+  const f = u.cur ? 1 - Math.exp(-dt * (mode === 'throw' || mode === 'kick' || mode === 'golf' || mode === 'putt' ? 32 : 14)) : 1; u.cur = true;
   const R = (o, ax, v) => { o.rotation[ax] += (v - o.rotation[ax]) * f; };
   R(u.legs[0], 'x', P.hl); R(u.legs[1], 'x', P.hr); R(u.knees[0], 'x', P.kl); R(u.knees[1], 'x', P.kr);
   R(u.arms[0], 'x', P.al); R(u.arms[1], 'x', P.ar); R(u.arms[0], 'z', P.sl); R(u.arms[1], 'z', P.sr);
@@ -2009,6 +2050,7 @@ function animatePerson(p, speed, dt, mode, k) {
   }
   // a pitched-forward body lies on the ground: shift it so it doesn't sink
   u.body.position.z += ((P.pitch ? -0.9 : 0) - u.body.position.z) * f;
+  u.body.rotation.y += ((mode === 'golf' ? (k || 0) * 0.85 : 0) - u.body.rotation.y) * f;
 }
 function makeBike() {
   const g = new THREE.Group(); const L = c => new THREE.MeshLambertMaterial({ color: c });
@@ -3563,9 +3605,9 @@ function buildFratParty() { // a Greek Row house on a game-day Saturday: dance f
     for (const sx of [-1.2, 1.2]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.045, 0.12, 8), lam(0xd01818)); cup.position.set(sx, 0.06, 0.8 + Math.abs(sx) * 0.3); dg.add(cup); } }
   const doorAt = { x: at.px + at.nx * 1.6 + at.nz * 2.2, z: at.pz + at.nz * 1.6 - at.nx * 2.2 };
   { const tx = at.nz, tz = -at.nx, lx = at.px + tx * 3.3 + at.nx * 1.3, lz = at.pz + tz * 3.3 + at.nz * 1.3;
-    const luca = makePerson({ build: 'classic', skin: 0xf3d2b8, hairStyle: 'short', hair: 0x6b4428, coat: 0x7a1f2b, pants: 0x1e1e22, hat: 'none', scarf: false, name: 'Luca' }); luca.position.set(lx, 0, lz); luca.rotation.y = Math.atan2(at.nx, at.nz); scene.add(luca); LUCA.mesh = luca; }
+    const luca = makePerson({ build: 'classic', skin: 0xf3d2b8, hairStyle: 'short', hair: 0x6b4428, coat: 0x7a1f2b, pants: 0x1e1e22, hat: 'none', scarf: false, name: 'Daniel' }); luca.position.set(lx, 0, lz); luca.rotation.y = Math.atan2(at.nx, at.nz); scene.add(luca); LUCA.mesh = luca; }
   LUCA.room = r;
-  interactables.push({ x: doorAt.x, z: doorAt.z, r: 3.2, label: PIKE ? 'Talk to Luca at the Frat Party door' : 'Go into the party at ' + house, act: () => PIKE ? lucaChoice() : enterRoom(r) });
+  interactables.push({ x: doorAt.x, z: doorAt.z, r: 3.2, label: PIKE ? 'Talk to Daniel at the Frat Party door' : 'Go into the party at ' + house, act: () => PIKE ? lucaChoice() : enterRoom(r) });
   landmarks['Greek Row party'] = { x: doorAt.x + at.nx * 1.2, z: doorAt.z + at.nz * 1.2, label: 'Frat Party' };
   // a keg and a beer pong table
   const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 14), new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.8, roughness: 0.3 })); keg.position.set(-W / 2 + 0.9, 0.3 + 0.3, -4.5); g.add(keg);
@@ -3581,19 +3623,19 @@ function buildFratParty() { // a Greek Row house on a game-day Saturday: dance f
     toast((mine ? 'Sunk it! ' : 'Rimmed out. ') + (theirs ? 'They hit one back, so you drink. ' : '') + `(${pong.me}–${pong.them})`, 3);
     if (pong.me >= 6 || pong.them >= 6) { const won = pong.me >= 6; toast(won ? 'You clear the table and win beer pong! The whole house cheers.' : 'They clear your cups. Rematch?', 4); if (won) { act('beer_pong'); missionEvent('party'); achieved.add('Beer pong champion'); store.set('mq.ach', [...achieved]); } pong = { me: 0, them: 0 }; } } });
 }
-// Luca works the Pike door: name 5 brothers or talk your way in
+// Daniel works the Pike door: name 5 brothers or talk your way in
 const LUCA = { mesh: null, room: null, ok: false, fails: 0 };
 const SHOOT = { on: false, fly: false, start: null, fire: null, quit: null };
 const LUCA_BLUFFS = [
-  ['“My older brother was in the frat. I’m a legacy, bro.”', 0.55, ['Luca squints. “Legacy, huh? …Yeah, you’ve got the family face. Go ahead.”', 'Luca: “Every guy tonight is a legacy. Nice try.”']],
-  ['“I’m on the list. Check again.”', 0.4, ['Luca scrolls his phone for a long time. “…Huh. Must’ve missed you. You’re good.”', 'Luca: “There’s no list, man. I just made that up.”']],
-  ['“I’m the DJ’s cousin. He needs his charger.”', 0.5, ['You hold up a random phone charger. Luca shrugs. “Hurry up, he’s at 3%.”', 'Luca: “The DJ is an only child. I asked.”']],
-  ['Start a “GO BLUE!” chant', 0.35, ['Luca can’t help himself. “GO BLUE!” He high-fives you right through the door.', 'Luca chants along, then blocks the door again. “Still need five names.”']],
+  ['“My older brother was in the frat. I’m a legacy, bro.”', 0.55, ['Daniel squints. “Legacy, huh? …Yeah, you’ve got the family face. Go ahead.”', 'Daniel: “Every guy tonight is a legacy. Nice try.”']],
+  ['“I’m on the list. Check again.”', 0.4, ['Daniel scrolls his phone for a long time. “…Huh. Must’ve missed you. You’re good.”', 'Daniel: “There’s no list, man. I just made that up.”']],
+  ['“I’m the DJ’s cousin. He needs his charger.”', 0.5, ['You hold up a random phone charger. Daniel shrugs. “Hurry up, he’s at 3%.”', 'Daniel: “The DJ is an only child. I asked.”']],
+  ['Start a “GO BLUE!” chant', 0.35, ['Daniel can’t help himself. “GO BLUE!” He high-fives you right through the door.', 'Daniel chants along, then blocks the door again. “Still need five names.”']],
 ];
 function lucaChoice() {
-  if (LUCA.ok) { toast('Luca nods. “You again. Go on in.”', 2.5); return enterRoom(LUCA.room); }
+  if (LUCA.ok) { toast('Daniel nods. “You again. Go on in.”', 2.5); return enterRoom(LUCA.room); }
   state = 'luca'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock();
-  $('#lucaB').textContent = 'Luca, the door guy at the frat, crosses his arms. “Brothers and friends only. Name five brothers and you’re in.”';
+  $('#lucaB').textContent = 'Daniel, the door guy at the frat, crosses his arms. “Brothers and friends only. Name five brothers and you’re in.”';
   const ins = document.querySelectorAll('#lucaNames input'); ins.forEach(i => { i.value = ''; }); $('#lucaMsg').textContent = '';
   const bl = $('#lucaBluffs'); bl.innerHTML = ''; LUCA_BLUFFS.forEach(([line, p, res], i) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Bluff: ' + line; b.onclick = () => lucaBluff(i); bl.appendChild(b); });
   $('#luca').classList.remove('hide'); setTimeout(() => ins[0] && ins[0].focus(), 50);
@@ -3602,13 +3644,13 @@ function closeLuca() { $('#luca').classList.add('hide'); if (state === 'luca') s
 function lucaLetIn(msg) { LUCA.ok = true; closeLuca(); act('luca_in'); toast(msg, 4.5); setTimeout(() => enterRoom(LUCA.room), 1400); }
 function lucaNames() {
   const names = [...document.querySelectorAll('#lucaNames input')].map(i => i.value.trim()).filter(Boolean);
-  if (names.length < 5) { $('#lucaMsg').textContent = `Luca: “That’s ${names.length}. I said five.”`; return; }
-  if (new Set(names.map(n => n.toLowerCase())).size < 5) { $('#lucaMsg').textContent = 'Luca: “You said the same guy twice. Five different brothers.”'; return; }
-  act('luca_names'); lucaLetIn(`Luca: “${names[0]}, ${names[2]}, ${names[4]}… yeah, those are my boys. Get in here.”`);
+  if (names.length < 5) { $('#lucaMsg').textContent = `Daniel: “That’s ${names.length}. I said five.”`; return; }
+  if (new Set(names.map(n => n.toLowerCase())).size < 5) { $('#lucaMsg').textContent = 'Daniel: “You said the same guy twice. Five different brothers.”'; return; }
+  act('luca_names'); lucaLetIn(`Daniel: “${names[0]}, ${names[2]}, ${names[4]}… yeah, those are my boys. Get in here.”`);
 }
 function lucaBluff(i) {
   const [line, p, res] = LUCA_BLUFFS[i]; act('luca_bluff');
-  if (Math.random() < p + LUCA.fails * 0.12) { LUCA.fails = 0; achieved.add('Bluffed past Luca'); store.set('mq.ach', [...achieved]); return lucaLetIn(res[0]); }
+  if (Math.random() < p + LUCA.fails * 0.12) { LUCA.fails = 0; achieved.add('Bluffed past Daniel'); store.set('mq.ach', [...achieved]); return lucaLetIn(res[0]); }
   LUCA.fails++; $('#lucaMsg').textContent = res[1] + (LUCA.fails >= 2 ? ' (He’s cracking. Try again.)' : '');
 }
 function buildCrislerHoops() { // Crisler Center: shoot free throws on the maize court
@@ -4181,7 +4223,9 @@ function updatePlayer(dt) {
   me.mesh.position.set(me.pos.x, vy, me.pos.z); me.mesh.rotation.y = me.heading;
   if (me.emoteT > 0) { me.emoteT -= dt; if (mode === 'walk' && me.speed < 0.5) mode = me.emote; else me.emoteT = 0; }
   if (me.danceT > 0) { me.danceT -= dt; if (Math.abs(me.speed) < 0.5) mode = 'celebrate'; }
-  animatePerson(me.mesh, me.speed, dt, mode);
+  if (GOLF.on && GOLF.pose != null) { mode = GOLF.club === PUTTER ? 'putt' : 'golf'; }
+  animatePerson(me.mesh, me.speed, dt, mode, GOLF.on && GOLF.pose != null ? GOLF.pose : undefined);
+  golfClub();
   me.mesh.userData.shadow.position.y = (groundAt(me.pos.x, me.pos.z, me.pos.y) - me.pos.y) + 0.03;
   if (me.onBike) {
     me.bike.position.set(me.pos.x, vy, me.pos.z); me.bike.rotation.set(0, me.heading, me.lean);
@@ -4543,7 +4587,7 @@ const atInter = re => () => { const i = findInter(re); return i && { x: i.x, z: 
 const ROOM_BLURB = [
   [/Charley/, 'Wings, packed booths and the game on every TV.'], [/State Theatre/, 'Catch the movie and buy popcorn.'], [/Yost/, 'Lace up and skate on the ice.'],
   [/Reading Room/, 'Find a seat at the long tables and study.'], [/Zingerman/, 'Try a sample, then order a #2 Reuben.'], [/Union/, 'Food court, study lounge, nap in a chair.'],
-  [/Blimpy/, 'Order a quad with everything.'], [/party/, 'Get past Luca at the door, then dance, beer pong, the keg and cornhole.'], [/Crisler/, 'Michigan vs. Ohio State live. Shoot free throws at a timeout.'],
+  [/Blimpy/, 'Order a quad with everything.'], [/party/, 'Get past Daniel at the door, then dance, beer pong, the keg and cornhole.'], [/Crisler/, 'Michigan vs. Ohio State live. Shoot free throws at a timeout.'],
   [/Literati/, 'Staff picks and a public typewriter.'], [/Hill Auditorium/, 'A symphony concert under the famous arches. Take a seat.'],
   [/Museum of Art/, 'Free galleries: paintings and a bronze sculpture.'], [/Pizza House/, 'Slices, chipatis, milkshakes, and delivery runs.'],
 ];
@@ -4836,7 +4880,7 @@ async function boot() {
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     if (GD && store.get('mq.golfNew', 0) < 3 && !DID.has('golf_round')) { $('#newGolf').classList.remove('hide'); track('new_golf_popup_shown', {}); }
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { state: () => state, closeTodo, leaveInsideNow, GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
