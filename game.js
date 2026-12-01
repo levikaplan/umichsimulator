@@ -2776,6 +2776,9 @@ function buildFeatured() {
   try { buildZingInside(); } catch (e) { console.warn(e); }
   try { buildUnionInside(); } catch (e) { console.warn(e); }
   try { buildBlimpy(); } catch (e) { console.warn(e); }
+  try { buildFratParty(); } catch (e) { console.warn(e); }
+  try { buildCrislerHoops(); } catch (e) { console.warn(e); }
+  try { buildLiterati(); } catch (e) { console.warn(e); }
   try { buildStateTheatreInside(); } catch (e) { console.warn(e); }
   for (const [re, fn] of FEATURED) for (const n in BIZ_AT) if (re.test(n)) { try { fn(BIZ_AT[n]); } catch (e) { console.warn(e); } }
   buildRicks();
@@ -2947,7 +2950,7 @@ function roomShell(id, x, z, W, L, H, wallTex, floorC, ceilC) {
 function boxSolid(r, x0, z0, x1, z1, top) { addSolid({ f: [r.x + x0, r.z + z0, r.x + x1, r.z + z0, r.x + x1, r.z + z1, r.x + x0, r.z + z1], top, mh: 0, name: r.id, kind: 9 }); }
 function enterRoom(r) { track('place_entered', { place: r.id });
   fade(() => {
-    ROOMS.cur = r; r.grp.visible = true; me.pos.set(r.x + r.spawn[0], r.spawn[3] || 0, r.z + r.spawn[1]); me.vy = 0; me.heading = r.spawn[2]; cam.yaw = r.spawn[2] + Math.PI; cam.pitch = 0.12; cam.dist = 3.6; cam.snap = true;
+    ROOMS.cur = r; r.grp.visible = true; me.pos.set(r.x + r.spawn[0], r.spawn[3] || 0, r.z + r.spawn[1]); me.vy = 0; me.heading = r.spawn[2]; cam.yaw = r.spawn[2] + Math.PI; cam.pitch = r.camPitch || 0.12; cam.dist = r.camDist || 3.6; cam.snap = true;
     _savedLight.h = hemi.intensity; _savedLight.s = sun.intensity; hemi.intensity = r.hemi; sun.intensity = 0; if (snow) snow.visible = false; $('#mini').style.visibility = 'hidden';
     audio.room = r.amb; achieved.add('Went into ' + r.name); store.set('mq.ach', [...achieved]); missionEvent('shop');
     toast(r.hello, 4.5);
@@ -3070,6 +3073,108 @@ function buildBlimpy() { // Krazy Jim's Blimpy Burger: a tiny grill counter wher
   interactables.push({ x: at.px + at.nx * 1.6 - at.nz * 1.8, z: at.pz + at.nz * 1.6 + at.nx * 1.8, r: 2.2, label: 'Go into Blimpy Burger', act: () => enterRoom(r) });
   landmarks['Blimpy Burger'] = { x: at.px + at.nx * 3, z: at.pz + at.nz * 3, biz: true };
 }
+function buildFratParty() { // a Greek Row house on a game-day Saturday: dance floor, DJ, cornhole in the back, a crowd in maize and blue
+  const gk = greek.filter(g => Math.hypot(g.x - 700, g.z - 380) < 600).sort((a, b) => Math.hypot(a.x - (landmarks['Greek Row'] || a).x, a.z - (landmarks['Greek Row'] || a).z) - Math.hypot(b.x - (landmarks['Greek Row'] || b).x, b.z - (landmarks['Greek Row'] || b).z));
+  let at = null, house = null; for (const g of gk) { const e = openFront(g.name); if (e) { at = e; house = g.name; break; } } if (!at) return;
+  const W = 18, L = 14, H = 3.2;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#efe7d8'; c.fillRect(0, 0, w, h); c.fillStyle = '#5a3a22'; c.fillRect(0, h * 0.7, w, h * 0.3); for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#00274c' : '#ffcb05'; c.fillRect(10 + i * 40, 18, 30, 40); } });
+  const r = roomShell('Greek Row party', 4000, -3200, W, L, H, wt, 0x6b4a2e, 0xf0ead8);
+  r.name = house + ' (party)'; r.at = at; r.hemi = 0.45; r.amb = 0.2; r.spawn = [0, L / 2 - 1.6, Math.PI]; r.hello = 'Game-day party at ' + house + '. Music is loud, everyone is in maize. Dance (E) or play cornhole.'; r.bye = 'Back out onto Greek Row.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const letters = greekLetters(house) || 'ΑΒΓ'; const lt = textPanel(3.6, 1.2, letters, 'rgba(0,0,0,0)', '#ffcb05', '700 90px "Times New Roman", serif'); lt.material.transparent = true; lt.position.set(0, 2.2, -L / 2 + 0.06); g.add(lt);
+  const dj = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1, 0.8), lam(0x1a1a1a)); dj.position.set(0, 0.5, -L / 2 + 1.2); g.add(dj); boxSolid(r, -1.2, -L / 2 + 0.8, 1.2, -L / 2 + 1.6, 1);
+  for (const sx of [-2.3, 2.3]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.7), lam(0x111111)); sp.position.set(sx, 0.8, -L / 2 + 1); g.add(sp); }
+  const djp = makePerson({ ...randomLook(9900), hat: 'none' }); djp.position.set(0, 0, -L / 2 + 0.5); g.add(djp); r.people.push({ mesh: djp, mode: 'celebrate', ph: 0 });
+  const lights = []; for (let i = 0; i < 4; i++) { const l = new THREE.PointLight([0xffcb05, 0x2a6aff, 0xff3a8a, 0x3affb0][i], 8, 12, 1.5); l.position.set(-5 + i * 3.3, 2.8, -2); g.add(l); lights.push(l); }
+  const base = new THREE.PointLight(0xffe0c0, 4, 20, 1.5); base.position.set(0, 2.9, 3); g.add(base);
+  r.tick = (dt, t) => lights.forEach((l, i) => { l.intensity = 4 + 6 * Math.max(0, Math.sin(t * 4 + i * 1.7)); });
+  // cornhole boards in the back corner
+  const board = (x, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 1.2), lam(0x00274c)); b.position.set(x, 0.2, z); b.rotation.x = -0.25; g.add(b); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.08, 10), lam(0x000000)); hole.rotation.x = -Math.PI / 2 - 0.25; hole.position.set(x, 0.3, z - 0.3); g.add(hole); };
+  board(W / 2 - 2, -3); board(W / 2 - 2, 3.5);
+  const N = quality === 'high' ? 26 : 16;
+  for (let i = 0; i < N; i++) { const p = makePerson({ ...randomLook(9910 + i), coat: hash(i) < 0.6 ? MAIZE : NAVY }); p.position.set(-6 + hash(i * 3) * 10, 0, -4 + hash(i * 5) * 7); p.rotation.y = hash(i * 7) * 6.28; g.add(p); r.people.push({ mesh: p, mode: hash(i * 11) < 0.7 ? 'celebrate' : 'walk', ph: Math.random() * 6 }); }
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x - 2, z: r.z - 1, r: 3, label: 'Dance', act: () => { me.danceT = 5; act('frat_dance'); missionEvent('party'); toast(['The DJ drops "Mr. Brightside". The whole room screams the lyrics.', 'You start a "Go Blue" chant. It catches on.', 'Someone teaches you a dance move. You are now unstoppable.'][Math.floor(Math.random() * 3)], 4); } });
+  let ch = 0; interactables.push({ x: r.x + W / 2 - 2, z: r.z + 2.4, r: 2.4, label: 'Play cornhole', act: () => { const pts = [0, 1, 1, 3][Math.floor(Math.random() * 4)]; ch += pts; toast(pts === 3 ? 'In the hole! 3 points. (' + ch + ' total)' : pts === 1 ? 'On the board. 1 point. (' + ch + ' total)' : 'Off the board. (' + ch + ' total)', 3); if (ch >= 6) { missionEvent('cornhole'); ch = 0; toast('You win the cornhole game! Your partner hoists you up.', 4); } } });
+  interactables.push({ x: at.px + at.nx * 3.6 + at.nz * 2.2, z: at.pz + at.nz * 3.6 - at.nx * 2.2, r: 2.4, label: 'Go into the party at ' + house, act: () => enterRoom(r) });
+  landmarks['Greek Row party'] = { x: at.px + at.nx * 5, z: at.pz + at.nz * 5 };
+}
+function buildCrislerHoops() { // Crisler Center: shoot free throws on the maize court
+  const at = openFront('Crisler Center'); if (!at) return;
+  const W = 30, L = 40, H = 14;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#00274c'; c.fillRect(0, 0, w, h); for (let y = 10; y < h; y += 8) for (let x = 0; x < w; x += 5) { c.fillStyle = Math.random() < 0.6 ? '#ffcb05' : '#2a4a7a'; c.fillRect(x, y, 3, 4); } });
+  const r = roomShell('Crisler Center', 4100, -3200, W, L, H, wt, 0xd9b07a, 0x1a1f26);
+  r.name = 'Crisler Center'; r.at = at; r.hemi = 0.8; r.amb = 0.14; r.spawn = [-5, 3, Math.PI / 2]; r.camDist = 2.8; r.camPitch = 0.22; r.hello = 'Crisler Center: Michigan vs. Ohio State, live! Watch courtside, or grab a seat. At a timeout you can shoot free throws (E at the scorer’s table).'; r.bye = 'Back outside by the Big House.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const court = new THREE.Mesh(new THREE.PlaneGeometry(15, 28), new THREE.MeshLambertMaterial({ color: 0xe0b87e })); court.rotation.x = -Math.PI / 2; court.position.y = 0.07; g.add(court);
+  const key = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 5.8), lam(0x00274c)); key.rotation.x = -Math.PI / 2; key.position.set(0, 0.075, -14 + 2.9); g.add(key);
+  const cm = blockM(3, 0.01, MAIZE, null); cm.rotation.x = -Math.PI / 2; cm.position.set(0, 0.08, 0); g.add(cm);
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 0.3), lam(0x333333)); pole.position.set(0, 1.6, -15.2); g.add(pole);
+  const bb = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.05, 0.05), lam(0xffffff)); bb.position.set(0, 3.4, -14.8); g.add(bb);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.02, 6, 20), lam(0xff6a00)); rim.rotation.x = Math.PI / 2; rim.position.set(0, 3.05, -14.45); g.add(rim);
+  const RIM = new THREE.Vector3(0, 3.05, -14.45);
+  for (const sd of [-1, 1]) for (let row = 0; row < 8; row++) { const st = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, L - 4), lam(row % 2 ? 0x16263a : 0x1d3048)); st.position.set(sd * (9 + row * 0.8), 0.25 + row * 0.5, 0); g.add(st); }
+  const fans = quality === 'high' ? 40 : 20; for (let i = 0; i < fans; i++) { const p = makePerson({ ...randomLook(9950 + i), coat: hash(i) < 0.7 ? MAIZE : NAVY }); const sd = i % 2 ? 1 : -1, row = i % 8; p.position.set(sd * (9 + row * 0.8), 0.5 + row * 0.5, -16 + hash(i * 3) * 32); p.rotation.y = sd > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(p); r.people.push({ mesh: p, mode: 'celebrate', ph: Math.random() * 6 }); }
+  boxSolid(r, -W / 2, -L / 2, -8, L / 2, 4.5); boxSolid(r, 8, -L / 2, W / 2, L / 2, 4.5);
+  for (const z of [-10, 0, 10]) { const l = new THREE.PointLight(0xffffff, 16, 30, 1.4); l.position.set(0, H - 2, z); g.add(l); }
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), lam(0xd9661f)); ball.visible = false; g.add(ball);
+  const shot = { on: false, t: 0, make: false, n: 0, made: 0, from: new THREE.Vector3() };
+  // a live game: Michigan (navy/maize) vs Ohio State (white/scarlet), 5 on 5, full court
+  const HOOP = [new THREE.Vector3(0, 3.05, -14.45), new THREE.Vector3(0, 3.05, 14.45)];
+  const pole2 = pole.clone(); pole2.position.z = 15.2; g.add(pole2); const bb2 = bb.clone(); bb2.position.z = 14.8; g.add(bb2); const rim2 = rim.clone(); rim2.position.z = 14.45; g.add(rim2);
+  const hp = []; for (let tm = 0; tm < 2; tm++) for (let i = 0; i < 5; i++) { const m = makePerson(tm === 0 ? { coat: NAVY, pants: NAVY, skin: [0x8d5a3b, 0x6e4630, 0xc68a62, 0x5a3a28, 0xd8a47f][i], hairStyle: 'short', hair: 0x1a1a1a, hat: 'none', scarf: false, number: [1, 3, 5, 12, 24][i], numColor: '#ffcb05' } : { coat: 0xffffff, pants: 0xffffff, skin: [0x6e4630, 0xd8a47f, 0x8d5a3b, 0xc68a62, 0x5a3a28][i], hairStyle: 'short', hair: 0x1a1a1a, hat: 'none', scarf: false, number: [0, 2, 4, 10, 33][i], numColor: '#bb0000' }); m.userData.noIK = true; m.position.set((i - 2) * 2.2, 0, tm ? 3 : -3); g.add(m); hp.push({ m, tm, i, x: (i - 2) * 2.2, z: tm ? 3 : -3, tx: 0, tz: 0, spd: 0 }); }
+  const gball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), lam(0xd9661f)); g.add(gball);
+  const sbTex = canvasTex(256, 96, () => {}); const sb = new THREE.Mesh(new THREE.BoxGeometry(4, 1.5, 4), [0, 0, 0, 0, 0, 0].map(() => new THREE.MeshBasicMaterial({ map: sbTex, toneMapped: false }))); sb.position.set(0, H - 3, 0); g.add(sb);
+  const G = { poss: 0, ph: 'up', t: 0, sc: [0, 0], carrier: 0, shotFrom: new THREE.Vector3(), make: false, clock: 1200, paused: false };
+  const drawSB = () => { const c = sbTex.image.getContext('2d'); c.fillStyle = '#0a0f16'; c.fillRect(0, 0, 256, 96); c.font = '700 30px Oswald, Impact, sans-serif'; c.fillStyle = '#ffcb05'; c.fillText('MICH ' + G.sc[0], 12, 40); c.fillStyle = '#ff5050'; c.fillText('OSU ' + G.sc[1], 150, 40); c.fillStyle = '#fff'; c.font = '600 26px Oswald, Impact, sans-serif'; c.fillText('2ND  ' + Math.floor(G.clock / 60) + ':' + String(Math.floor(G.clock % 60)).padStart(2, '0'), 70, 82); sbTex.needsUpdate = true; };
+  drawSB(); let sbT = 0;
+  const setPhase = ph => { G.ph = ph; G.t = 0; };
+  const atk = () => HOOP[G.poss === 0 ? 0 : 1]; // Michigan attacks the north hoop (z -14.45)
+  function gameTick(dt) {
+    G.t += dt; G.clock = Math.max(0, G.clock - dt * 0.5); if ((sbT -= dt) < 0) { sbT = 1; drawSB(); }
+    const h = atk(), dir = Math.sign(h.z), off = hp.filter(p => p.tm === G.poss), def = hp.filter(p => p.tm !== G.poss), c = off[G.carrier];
+    if (G.paused) { hp.forEach((p, k) => { p.tx = (p.tm ? 7.2 : -7.2); p.tz = -6 + p.i * 2.6; }); gball.position.set(-6.8, 0.6, 0); }
+    else {
+      const spots = [[0, 7.5], [-4.5, 5.5], [4.5, 5.5], [-2.2, 2.5], [2.2, 2.5]];
+      if (G.ph === 'up') { off.forEach((p, k) => { p.tx = spots[k][0] * 0.8; p.tz = h.z - dir * (spots[k][1] + 9 - Math.min(9, G.t * 2.2)); }); if (G.t > 4.5) { setPhase('set'); G.carrier = Math.floor(Math.random() * 5); } }
+      else if (G.ph === 'set') { off.forEach((p, k) => { p.tx = spots[k][0] + Math.sin(G.t * 1.5 + k) * 1.2; p.tz = h.z - dir * (spots[k][1] + Math.cos(G.t * 1.2 + k) * 0.8); }); if (G.t > 1.2 && Math.random() < dt * 0.8) { G.carrier = Math.floor(Math.random() * 5); } if (G.t > 4 + Math.random() * 3) { setPhase('shot'); G.make = Math.random() < 0.5; G.shotFrom.set(c.x, 2.3, c.z); } }
+      else if (G.ph === 'shot') { const T = 1.1, f = Math.min(1, G.t / T), to = G.make ? h.clone().setY(2.9) : h.clone().add(new THREE.Vector3(0.35, 0.1, -dir * 0.2)); gball.position.lerpVectors(G.shotFrom, to, f); gball.position.y += Math.sin(f * Math.PI) * 2.2; if (f >= 1) { if (G.make) { const pts = Math.hypot(c.x - h.x, c.z - h.z) > 6.7 ? 3 : 2; G.sc[G.poss] += pts; drawSB(); if (G.poss === 0) { crowdCheer = 2.5; toast(['Three from the corner! Crisler erupts.', 'Michigan scores! The Maize Rage is going nuts.', 'And-one! Go Blue!'][pts === 3 ? 0 : Math.floor(Math.random() * 3)], 2.2); } } G.poss = 1 - G.poss; G.carrier = 0; setPhase('up'); } }
+      def.forEach((p, k) => { const o = off[k]; p.tx = o.tx + (h.x - o.tx) * 0.18; p.tz = o.tz + (h.z - o.tz) * 0.18; });
+      if (G.ph !== 'shot') { const cc = off[G.carrier]; gball.position.set(cc.x + 0.3, 0.3 + Math.abs(Math.sin(G.t * 8)) * 0.7, cc.z); }
+    }
+    hp.forEach(p => { const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), sp = Math.min(d * 2.5, 5.5); if (d > 0.05) { p.x += dx / d * sp * dt; p.z += dz / d * sp * dt; p.m.rotation.y = Math.atan2(dx, dz); } else p.m.rotation.y = Math.atan2(h.x - p.x, h.z - p.z); p.m.position.set(p.x, 0, p.z); animatePerson(p.m, d > 0.05 ? sp : 0, dt, G.paused && hash(p.i + p.tm * 5) < 0.3 ? 'celebrate' : 'walk'); });
+  }
+  r.tick = (dt) => { gameTick(dt); G.paused = !!shot.session; if (!shot.on) return; shot.t += dt; const T = 1.05, f = Math.min(1, shot.t / T), to = shot.make ? RIM.clone().setY(2.9) : RIM.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.02 + 0.32, 0.05, 0.1));
+    ball.position.lerpVectors(shot.from, to, f); ball.position.y += Math.sin(f * Math.PI) * 1.6; if (f >= 1 && shot.t > T + 0.3) { shot.on = false; ball.visible = false; shot.n++; if (shot.make) { shot.made++; crowdCheer = 2; } toast((shot.make ? 'Swish! ' : 'Off the rim. ') + shot.made + '/' + shot.n + (shot.n >= 10 ? ' — round over!' : ''), 2.5);
+      if (shot.n >= 10) { act('hoops'); if (shot.made >= 6) { missionEvent('hoops'); toast(shot.made + '/10 from the line. The student section chants your name.', 4); } shot.n = 0; shot.made = 0; shot.session = false; } } };
+  const table = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 5), lam(0x00274c)); table.position.set(7.4, 0.45, 4); g.add(table); boxSolid(r, 6.9, 1.5, 7.9, 6.5, 0.9);
+  interactables.push({ x: r.x + 6.6, z: r.z + 4, r: 2, label: 'Ask the scorer’s table to shoot free throws at the timeout', act: () => { me.pos.set(r.x, 0, r.z - 14 + 5.8 + 0.6); me.heading = Math.PI; cam.yaw = 0; cam.snap = true; shot.session = true; toast('Timeout on the floor! Halftime-style challenge: make 6 of 10 (E to shoot).', 4); } });
+  interactables.push({ x: r.x, z: r.z - 14 + 5.8 + 0.6, r: 1.8, label: 'Shoot a free throw', act: () => { if (!shot.session) return toast('Ask at the scorer’s table first (they’ll call a timeout).', 3); if (shot.on) return; shot.on = true; shot.t = 0; shot.make = Math.random() < 0.62; shot.from.set(me.pos.x - r.x, 2.2, me.pos.z - r.z); ball.visible = true; me.heading = Math.PI; me.emote = 'throw'; me.emoteT = 0.5; } });
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: at.px + at.nx * 3, z: at.pz + at.nz * 3, r: 2.8, label: 'Go into Crisler Center (shoot hoops)', act: () => enterRoom(r) });
+  landmarks['Crisler Center'] = { x: at.px + at.nx * 5, z: at.pz + at.nz * 5 };
+}
+function buildLiterati() { // Literati Bookstore: shelves floor to ceiling, the typewriter upstairs, tables of new releases
+  const a = Object.entries(BIZ_AT).find(([k]) => /^Literati Bookstore$/.test(k)); if (!a) return; const at = a[1];
+  const W = 14, L = 12, H = 3.6;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#4a2c16'; c.fillRect(0, 0, w, h); for (let y = 6; y < h; y += 24) { for (let x = 0; x < w; x += 6) { c.fillStyle = ['#7a2a22', '#2a4a6a', '#3a5a2a', '#c9a227', '#5a2a4a', '#e8e0d0'][Math.floor(Math.random() * 6)]; c.fillRect(x + 1, y, 5, 18 - (x % 4)); } c.fillStyle = '#2a180c'; c.fillRect(0, y + 18, w, 4); } });
+  const r = roomShell('Literati Bookstore', 4200, -3200, W, L, H, wt, 0x7a5a3a, 0xece4d4);
+  r.name = 'Literati Bookstore'; r.at = at; r.hemi = 0.75; r.amb = 0.03; r.spawn = [0, L / 2 - 1.6, Math.PI]; r.hello = 'Literati: new releases up front, staff picks on every shelf, and a typewriter for anyone to use.'; r.bye = 'Back out onto Washington Street.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  for (const [x, z] of [[-3, 0], [0, 0], [3, 0], [-3, -3], [3, -3]]) { const t = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 1.2), lam(0x5a3a1e)); t.position.set(x, 0.4, z); g.add(t); boxSolid(r, x - 1, z - 0.6, x + 1, z + 0.6, 0.8);
+    for (let k = 0; k < 6; k++) { const bk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.4), lam([0x7a2a22, 0x2a4a6a, 0xc9a227, 0x3a5a2a, 0xe8e0d0, 0x5a2a4a][k])); bk.position.set(x - 0.75 + (k % 3) * 0.75, 0.83, z - 0.3 + Math.floor(k / 3) * 0.6); g.add(bk); } }
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.75, 0.7), lam(0x3a2414)); desk.position.set(W / 2 - 1.5, 0.375, -L / 2 + 1.5); g.add(desk); boxSolid(r, W / 2 - 2.1, -L / 2 + 1.15, W / 2 - 0.9, -L / 2 + 1.85, 0.75);
+  const tw = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.15, 0.35), lam(0x1a1a1a)); tw.position.set(W / 2 - 1.5, 0.83, -L / 2 + 1.5); g.add(tw); const pap = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.3), lam(0xffffff)); pap.position.set(W / 2 - 1.5, 1.02, -L / 2 + 1.38); pap.rotation.x = -0.3; g.add(pap);
+  const cash = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1, 0.8), lam(0x5a3a1e)); cash.position.set(-W / 2 + 2, 0.5, L / 2 - 3); g.add(cash); boxSolid(r, -W / 2 + 0.8, L / 2 - 3.4, -W / 2 + 3.2, L / 2 - 2.6, 1);
+  for (let i = 0; i < 8; i++) { const p = makePerson(randomLook(9990 + i)); p.position.set(-5 + hash(i * 3) * 10, 0, -4 + hash(i * 5) * 6); p.rotation.y = hash(i * 7) * 6.28; g.add(p); r.people.push({ mesh: p, mode: 'walk', ph: Math.random() * 6 }); }
+  for (const [x, z] of [[-3, 0], [3, 0]]) { const l = new THREE.PointLight(0xffe8c8, 9, 14, 1.6); l.position.set(x, 3.2, z); g.add(l); }
+  const picks = ['"The Big House" is a real book? No, but it should be.', 'Staff pick: a novel set in a snowed-in Michigan town. Perfect for December.', 'Staff pick: a history of Ann Arbor, from 1824 to now.', 'You find a signed copy of a book by a Michigan alum. Lucky.'];
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x, z: r.z + 1.2, r: 2.6, label: 'Browse the staff picks', act: () => toast(picks[Math.floor(Math.random() * picks.length)], 4.5) });
+  interactables.push({ x: r.x + W / 2 - 1.5, z: r.z - L / 2 + 2.4, r: 2, label: 'Type on the public typewriter', act: () => { const lines = ['"Go Blue. Also, I forgot my umbrella here last week."', '"Hail to the victors, and to whoever restocks the poetry shelf."', '"Ann Arbor in December: 24 degrees and still walking to class."']; toast('You type: ' + lines[Math.floor(Math.random() * lines.length)], 5); act('typewriter'); missionEvent('typewriter'); } });
+  interactables.push({ x: r.x - W / 2 + 3.6, z: r.z + L / 2 - 3, r: 2.2, label: 'Buy a book ($18)', act: () => { if (cash < 18) return toast('Not enough cash.', 3); setCash(cash - 18); toast('You buy the staff pick. Bookmark included.', 3.5); } });
+  interactables.push({ x: at.px + at.nx * 1.6 + at.nz * 1.8, z: at.pz + at.nz * 1.6 - at.nx * 1.8, r: 2.2, label: 'Go into Literati Bookstore', act: () => enterRoom(r) });
+}
 function buildCharleys() {
   const a = Object.entries(BIZ_AT).find(([k]) => /^Good Time Charley/.test(k)); if (!a) return; const at = a[1];
   const W = 22, L = 16, H = 3.6;
@@ -3191,6 +3296,11 @@ const MISSIONS = [
     { txt: 'Grab food inside the Michigan Union', at: () => FRONTS['Michigan Union'] && { x: FRONTS['Michigan Union'].px + FRONTS['Michigan Union'].nx * 5, z: FRONTS['Michigan Union'].pz + FRONTS['Michigan Union'].nz * 5 }, ev: 'union' },
     { txt: 'Order a quad at Blimpy Burger', at: () => landmarks['Blimpy Burger'], ev: 'blimpy' },
   ], reward: 'Union food and a Blimpy quad. You know where the real food is.' },
+  { id: 'weekend', title: 'Saturday in Ann Arbor', steps: [
+    { txt: 'Make 6 of 10 free throws at Crisler Center', at: () => landmarks['Crisler Center'], ev: 'hoops' },
+    { txt: 'Dance at the party on Greek Row', at: () => landmarks['Greek Row party'], ev: 'party' },
+    { txt: 'Type a note on the typewriter at Literati', at: () => landmarks['Literati Bookstore'], ev: 'typewriter' },
+  ], reward: 'Hoops, a party and a bookstore. A perfect Ann Arbor Saturday.' },
   { id: 'meet', title: 'Make some friends', steps: [
     { txt: 'Talk to 3 students around campus', n: 3, ev: 'talk' },
   ], reward: 'Three new friends. Your group chat is about to get busy.' },
