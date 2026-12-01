@@ -149,6 +149,26 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 .shBtns{display:flex;gap:8px;margin-top:10px}.shBtns button{border:0;cursor:pointer;border-radius:6px;font:600 15px Oswald,Impact,sans-serif;padding:10px 12px;background:rgba(255,255,255,.15);color:#fff}
 #shGo{flex:1;background:var(--maize)!important;color:var(--navy)!important;text-transform:uppercase;letter-spacing:.06em}
 .shTip{font-size:11px;opacity:.7;margin-top:8px;text-align:center}
+#golfUI{position:absolute;left:50%;bottom:calc(12px + var(--sb));transform:translateX(-50%);width:min(460px,calc(100vw - 24px));background:rgba(0,26,52,.9);border-top:4px solid var(--maize);border-radius:8px;padding:12px 14px;pointer-events:auto;color:#fff;z-index:6}
+#gTop{font:700 16px Oswald,Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--maize)}#gMid{font-size:13px;opacity:.9;margin:3px 0 6px}
+#gClub{flex:1;text-align:center;font:600 16px Oswald,Impact,sans-serif;letter-spacing:.03em}
+#golfUI .shRow button{border:0;cursor:pointer;border-radius:5px;background:rgba(255,255,255,.15);color:#fff;font-size:13px;padding:4px 10px}
+#gPowM{left:0;width:0;background:linear-gradient(90deg,#3fbf6a,var(--maize) 75%,#e0523a)!important}
+#gSwing{flex:1;background:var(--maize)!important;color:var(--navy)!important;text-transform:uppercase;letter-spacing:.06em}#gSwing:disabled{opacity:.45}
+#newGolf{left:50%;top:50%;transform:translate(-50%,-50%);z-index:31;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:#fff;animation:ngIn .5s ease-out}
+@keyframes ngIn{from{opacity:0;transform:translate(-50%,-44%)}to{opacity:1;transform:translate(-50%,-50%)}}
+.ngBadge{display:inline-block;background:#e0523a;color:#fff;font:700 13px Oswald,Impact,sans-serif;letter-spacing:.12em;padding:3px 9px;border-radius:4px;margin-bottom:8px;animation:ngPulse 1.4s ease-in-out infinite}
+@keyframes ngPulse{50%{transform:scale(1.08)}}
+#golfPick{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:#fff}
+#golfPick select{font:15px "Work Sans",sans-serif;padding:7px 9px;border-radius:4px;margin-left:6px;max-width:100%}
+#golfCard{left:50%;top:50%;transform:translate(-50%,-50%);width:min(920px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:#fff}
+.gcWrap{overflow-x:auto}#gcTable{border-collapse:collapse;font:13px "Work Sans",sans-serif;width:100%;min-width:640px}
+#gcTable th,#gcTable td{border:1px solid rgba(255,255,255,.18);padding:4px 5px;text-align:center}#gcTable th{text-align:left;color:var(--maize)}
+#gcTable tr.hd td{background:#00274c;color:var(--maize);font-weight:700}#gcTable td.sum{background:rgba(255,255,255,.08);font-weight:700}
+#gcTable td.u{background:#c0392b;color:#fff;border-radius:50%}#gcTable td.o{background:rgba(255,255,255,.22)}#gcTable td.e{color:#fff}
+#golfCard .menu{flex-direction:row;max-width:none;margin-top:12px}
+body.golfing #keybar{display:none!important}
+@media (max-width:640px){#golfUI{bottom:calc(150px + var(--sb))}}
 @media (max-width:640px){#roomActs{top:auto;bottom:calc(220px + var(--sb));flex-direction:column}#roomActs button{font-size:13px;padding:8px 12px}#shootUI{bottom:calc(150px + var(--sb))}}
 @media (max-width:640px){#leaveBtn{top:auto;bottom:calc(170px + var(--sb));font-size:13px;padding:9px 14px}}
 #maplist{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st));width:240px;max-height:calc(100% - 24px - var(--st) - var(--sb));overflow:auto;padding:14px}
@@ -219,6 +239,11 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
     <div class="shRow"><span>Power</span><div class="shBar"><i id="shPowZ"></i><b id="shPowM"></b></div></div>
     <div class="shBtns"><button id="shL">◀</button><button id="shGo">Shoot (E / Space)</button><button id="shR">▶</button><button id="shQuit">Done (Q)</button></div>
     <div class="shTip">A/D or ◀ ▶ to aim at the hoop · shoot when the power is in the green</div></div>
+  <div id="golfUI" class="hide"><div id="gTop"></div><div id="gMid"></div>
+    <div class="shRow"><span>Club</span><button id="gUp" title="Longer club (W)">▲</button><b id="gClub"></b><button id="gDn" title="Shorter club (S)">▼</button></div>
+    <div class="shRow"><span>Power</span><div class="shBar"><i id="gPowM"></i><b id="gNeed"></b></div></div>
+    <div class="shBtns"><button id="gL">◀</button><button id="gSwing">Swing (Space)</button><button id="gR">▶</button><button id="gCardB">Card (C)</button><button id="gQuit">Quit</button></div>
+    <div class="shTip">A/D aim · W/S club · Space starts the swing, Space again sets power (white tick = power to reach the pin) · Q step away</div></div>
   <div id="dash" class="hide"></div>
   <div id="toast"></div>
   <div id="hint"></div>
@@ -271,6 +296,14 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
   <div id="lucaNames"><input placeholder="Brother 1" maxlength="30"><input placeholder="Brother 2" maxlength="30"><input placeholder="Brother 3" maxlength="30"><input placeholder="Brother 4" maxlength="30"><input placeholder="Brother 5" maxlength="30"></div>
   <p id="lucaMsg"></p>
   <div class="menu"><button class="btn primary" id="lucaGo">Name the 5 brothers</button><div id="lucaBluffs" class="menu"></div><button class="btn" id="lucaNo">Walk away</button></div></div>
+<div id="golfPick" class="panel hide"><h2>⛳ U-M Golf Course</h2><p style="margin:0 0 10px;line-height:1.45">Alister MacKenzie's 1931 course next to the Big House: all 18 real holes, par 71, 6,673 yards from the blue tees. The grounds crew cleared the snow for you.</p>
+  <p style="margin:0 0 12px"><label>Start on <select id="gStartHole"></select></label></p>
+  <div class="menu"><button class="btn primary" id="gCart">Take a cart</button><button class="btn" id="gWalk">Walk and carry your bag</button><button class="btn" id="gPickNo">Not now</button></div></div>
+<div id="golfCard" class="panel hide"><h2>Scorecard · U-M Golf Course</h2><div class="gcWrap"><table id="gcTable"></table></div>
+  <div class="menu"><button class="btn primary" id="gcNext">Next hole ⟶</button><button class="btn" id="gcClose">Close</button></div></div>
+<div id="newGolf" class="panel hide"><div class="ngBadge">NEW!</div><h2>⛳ The U-M Golf Course is open</h2>
+  <p style="margin:0 0 14px;line-height:1.45">All 18 real holes of the MacKenzie course next to the Big House, cleared of snow. Take a cart or walk, pick from 14 clubs, aim and swing, putt out and keep your scorecard.</p>
+  <div class="menu"><button class="btn primary" id="ngGo">⛳ Play golf now</button><button class="btn" id="ngLater">Maybe later</button></div></div>
 <div id="fader"></div>
 <div id="pause" class="panel hide">
   <h2>Paused</h2>
@@ -316,6 +349,6 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
   <div id="maphover" class="hide"></div>
 </div>
 
-<script type="module" src="game.js?v=32"></script>
+<script type="module" src="game.js?v=33"></script>
 </body>
 </html>
