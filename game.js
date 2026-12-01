@@ -232,7 +232,13 @@ function bowlS(px, pz) {
   return (lo + hi) / 2;
 }
 function rowOf(s) { return Math.floor((s - S_FIELD) / (S_TOP - S_FIELD) * BOWL.rows); }
+const HILL = { x: 1262, z: -372, r: 72, h: 13 }; // the Arb's sledding hill: an open meadow slope where students ride cafeteria trays
+function hillH(x, z) { const d = Math.hypot(x - HILL.x, z - HILL.z); return d >= HILL.r ? 0 : HILL.h * (1 + Math.cos(Math.PI * d / HILL.r)) / 2; }
 function stadiumH(x, z) {
+  const hh = hillH(x, z); if (hh > 0) return hh;
+  return stadiumH0(x, z);
+}
+function stadiumH0(x, z) {
   const px = x - ST.x, pz = z - ST.z;
   if (Math.abs(px) > 140 || Math.abs(pz) > 145) return 0;
   const s = bowlS(px, pz);
@@ -386,12 +392,12 @@ const STYLES = [
   [/^Rackham/, { wall: '#d3cab5', trim: '#e6dfcd', roof: 2, roofCol: '#5f9585', win: 'classic' }],
   [/^Michigan Union$/, { wall: '#9a4d39', trim: '#d9cfba', win: 'gothic' }],
   [/^Michigan League$/, { wall: '#9c5a45', trim: '#d9cfba', roof: 1, roofCol: '#4f5559', win: 'gothic' }],
-  [/^Hill Auditorium$/, { wall: '#c3a079', trim: '#e0d5c0', win: 'classic' }],
+  [/^Hill Auditorium$/, { wall: '#8a4630', trim: '#e0d5c0', win: 'classic' }],
   [/^Hatcher Graduate Library$/, { wall: '#8c4a32', trim: '#5e8f7e', win: 'classic' }],
   [/^Department of Chemistry Building$/, { wall: '#b9895e', trim: '#d8cbb6', win: 'classic' }],
   [/^Kraus|Natural Science/, { wall: '#6e2e2a', trim: '#c9bfae', win: 'classic' }],
   [/^Samuel Trask Dana/, { wall: '#8e4a36', trim: '#d6ccb6', win: 'classic' }],
-  [/^(Mason Hall|Haven Hall)$/, { wall: '#8a4a3a', trim: '#cfc6b6', win: 'modern' }],
+  [/^(Mason Hall|Haven Hall)$/, { wall: '#8a4a3a', trim: '#ecebe6', win: 'modern' }],
   [/^Shapiro/, { wall: '#b58d6c', trim: '#d8cbb6', win: 'modern' }],
   [/^Ruthven/, { wall: '#a25a43', trim: '#d8cdb8', win: 'classic' }],
   [/^Kelsey Museum|^Newberry Hall/, { wall: '#8a6c58', trim: '#c9bfae', roof: 1, roofCol: '#4f5559', win: 'gothic' }],
@@ -405,7 +411,12 @@ const STYLES = [
   [/^Blau Hall$/, { wall: '#ddd5c4', trim: '#eef0f2', win: 'glass' }],
   [/^Weiser Hall$|^Dennison|^Biological Science|^Ross School of Business|^Stephen M\. Ross|^Jeffries|^Blau Hall/, { wall: '#c2b7a4', trim: '#dfe3e6', win: 'glass' }],
   [/^(Stockwell Hall|Mosher-Jordan|Alice Lloyd|Couzens|East Quadrangle|West Quadrangle|Fletcher Hall|Oxford|Lloyd Hall)/, { wall: '#9b5340', trim: '#d9cfba', roof: 1, roofCol: '#4b5156', win: 'classic' }],
-  [/^(South Quadrangle|Markley Hall|Bursley|Baits|Vera Baits|North Quadrangle)/, { wall: '#a4624a', trim: '#cfc6b6', win: 'modern' }],
+  [/^(South Quadrangle|Markley Hall|Bursley|Baits|Vera Baits|North Quadrangle)/, { wall: '#98503c', trim: '#cfc6b6', win: 'modern' }],
+  [/^Phi Delta Theta/, { wall: '#9a4636', trim: '#f4f1ea', roof: 2, roofCol: '#3e4348', win: 'house', greek: true }], // photo: red-brick Georgian, black shutters, white porch
+  [/^Chi Omega$/, { wall: '#94503c', trim: '#f4f1ea', roof: 2, roofCol: '#55595e', win: 'house', greek: true }], // photo: red brick, grey roof with dormers, white columned portico
+  [/^Kappa Alpha Theta$/, { wall: '#eeebe3', trim: '#ffffff', roof: 2, roofCol: '#4a4f58', win: 'house', greek: true }], // photo: white house, grey mansard roof with dormers, two-storey columned porch
+  [/^Zeta Tau Alpha$/, { wall: '#8f5a42', trim: '#e8dcc4', roof: 1, roofCol: '#b0603a', win: 'gothic', steep: 1.2, greek: true }], // photo: Tudor brick and half-timber, orange tile roof
+  [/^Phi Delta Phi$/, { wall: '#8a4634', trim: '#f4f1ea', roof: 2, roofCol: '#3e4348', win: 'house', greek: true }], // photo: red brick, tall white portico
   [/^Yost Ice Arena$/, { wall: '#9a5640', trim: '#d6ccb6', roof: 1, roofCol: '#5b6066', win: 'classic' }],
   [/^Crisler/, { wall: '#bba78e', trim: '#00274c', win: 'classic' }],
   [/^Schembechler Hall$|^Al Glick|^Oosterbaan/, { wall: '#9c5641', trim: '#00274c', win: 'classic' }],
@@ -421,7 +432,7 @@ const STYLES = [
 function styleFor(name, kind, h, area, yr, roofTag, bi) {
   if (name) for (const [re, st] of STYLES) if (re.test(name)) return st;
   const r = hash(bi * 3 + 1);
-  if (kind === 4) return { wall: ['#9b4a3a', '#b25a42', '#8a3f33', '#c8b89a', '#a65b49', '#e8e2d6', '#8f7f6a'][Math.floor(r * 7)], trim: '#f4f1ea', roof: r < 0.75 ? 1 : 2, roofCol: '#4a5156', win: r < 0.5 ? 'gothic' : 'house', steep: 1.15, greek: true };
+  if (kind === 4) return { wall: ['#9b4a3a', '#b25a42', '#8a3f33', '#a65b49', '#94503c', '#ab5640', '#e8e2d6', '#c8b89a'][Math.floor(r * 8)], trim: '#f4f1ea', roof: r < 0.6 ? 1 : 2, roofCol: ['#4a5156', '#3e4348', '#5a5f63'][Math.floor(hash(bi + 9) * 3)], win: r < 0.35 ? 'gothic' : 'house', steep: 1.15, greek: true }; // photos of Greek Row: mostly red-brick Georgian and Tudor houses with slate roofs and white porticos, a few cream-painted
   if (kind === 1) return { wall: ['#d8cfbf', '#a9b4a3', '#8f9fae', '#b5654f', '#ece6d8', '#d9c38f', '#9a8273', '#c7c9cc', '#7f8f86', '#6f7f99', '#efe9dc', '#b88a6a'][Math.floor(r * 12)], trim: '#f4f2ec', roof: roofTag > 0 ? roofTag : (r < 0.6 ? 1 : 2), roofCol: ['#4a4f55', '#5a4a42', '#3f454c', '#6b5f55'][Math.floor(hash(bi + 5) * 4)], win: 'house' };
   if (kind === 5) return h > 20 ? { wall: ['#7b848e', '#8d7c6e', '#a6a29a', '#6d7682'][Math.floor(r * 4)], trim: '#d9dde2', win: 'modern' } : { wall: ['#9c6a52', '#a7a199', '#8c7b6e', '#b8aa97', '#c2b5a3'][Math.floor(r * 5)], trim: '#e2ddd3', win: 'classic', roof: roofTag > 0 ? roofTag : (h < 12 && r < 0.4 ? 1 : 0), roofCol: '#4a4f55' };
   if (kind === 2) {
@@ -544,6 +555,8 @@ function addPortico(ch, f, wh, gk) {
   for (let k = 0; k < 4; k++) { const s = (k / 3 - 0.5) * span; m4.makeTranslation(mx + ex * s + best.nx * 2.2, ph / 2, mz + ez * s + best.nz * 2.2); pushGeo(acc, colG, white, m4); }
   const slab = new THREE.BoxGeometry(span + 1.2, 0.5, 2.8); m4.makeRotationY(Math.atan2(ex, ez) + Math.PI / 2); m4.setPosition(mx + best.nx * 1.4, ph + 0.25, mz + best.nz * 1.4); pushGeo(acc, slab, white, m4);
   const snowSlab = new THREE.BoxGeometry(span + 1.25, 0.12, 2.85); m4.setPosition(mx + best.nx * 1.4, ph + 0.56, mz + best.nz * 1.4); pushGeo(ch.roof, snowSlab, SNOW, m4);
+  { const sh = new THREE.Shape(); sh.moveTo(-span / 2 - 0.6, 0); sh.lineTo(span / 2 + 0.6, 0); sh.lineTo(0, Math.min(2.2, span * 0.2)); sh.lineTo(-span / 2 - 0.6, 0); const pg = new THREE.ExtrudeGeometry(sh, { depth: 2.6, bevelEnabled: false }); m4.makeRotationY(Math.atan2(best.nx, best.nz)); m4.setPosition(mx + best.nx * 0.1, ph + 0.5, mz + best.nz * 0.1); pushGeo(acc, pg, white, m4); }
+  { const dg = new THREE.BoxGeometry(1.5, 2.6, 0.12); m4.makeRotationY(Math.atan2(best.nx, best.nz)); m4.setPosition(mx + best.nx * 0.06, 1.3, mz + best.nz * 0.06); pushGeo(acc, dg, col('#f4f1ea'), m4); const dd = new THREE.BoxGeometry(1.1, 2.3, 0.12); m4.setPosition(mx + best.nx * 0.1, 1.15, mz + best.nz * 0.1); pushGeo(acc, dd, col('#1f2a36'), m4); }
   const letters = greekLetters(gk.name);
   if (letters) plaques.push({ x: mx + best.nx * 2.85, y: ph + 0.25, z: mz + best.nz * 2.85, rot: Math.atan2(best.nx, best.nz), letters, w: Math.min(span, letters.length * 1.6 + 0.6) });
 }
@@ -584,9 +597,9 @@ function buildBuildings() {
       if (o) { rh = Math.min(o.hw * 0.85 * (st.steep || 1), h * 0.45, 9); wh = h - rh; } else roofType = 0;
     }
     // houses and Greek houses read as "no roof" with a flat top: give small residential buildings a pitched roof
-    if (!o && !(roofType && rh) && (st.win === 'house' || st.greek || kind === 1 || kind === 4) && area < 900 && h < 16) {
+    if (!o && !(roofType && rh) && (st.win === 'house' || st.greek || kind === 1 || kind === 4) && area < (st.greek || kind === 4 ? 3200 : 900) && h < 20) {
       const ob = obb(f);
-      if (ob && area / ob.area >= 0.85 && ob.hw < 14) { o = ob; roofType = st.roof === 2 || hash(bi * 3) < 0.4 ? 2 : 1; if (roofType === 2 && o.hl < o.hw) roofType = 3; rh = Math.min(o.hw * 0.75, 4.2); }
+      if (ob && area / ob.area >= 0.85 && ob.hw < 16) { o = ob; roofType = st.roof === 2 || hash(bi * 3) < 0.4 ? 2 : 1; if (roofType === 2 && o.hl < o.hw) roofType = 3; rh = Math.min(o.hw * 0.75, 4.2); }
       else { roofType = 1; rh = Math.min(3.6, Math.sqrt(area) * 0.17); }
       wh = Math.max(3, h - rh * 0.35); h = wh + rh;
     }
@@ -772,7 +785,7 @@ function mergeGeos(list) {
 function onRoad(x, z) { return false; }
 function plantTrees() {
   const pts = [];
-  const add = (x, z, pine, h) => { if (x < WB.x0 || x > WB.x1 || z < WB.z0 || z > WB.z1) return; if (insideSolid(x, z, 0.5)) return; const ch = chunk(x, z); ch.trees.push([x, z, pine, h || 0]); };
+  const add = (x, z, pine, h) => { if (x < WB.x0 || x > WB.x1 || z < WB.z0 || z > WB.z1) return; if (Math.hypot(x - HILL.x, z - HILL.z) < HILL.r + 3) return; if (insideSolid(x, z, 0.5)) return; const ch = chunk(x, z); ch.trees.push([x, z, pine, h || 0]); };
   const dens = quality === 'high' ? 1 : 0.55;
   const realTrees = D.TT && D.TT.length > 0;
   if (realTrees) { // individual trees measured by LiDAR: position and height
@@ -988,12 +1001,19 @@ function buildDiagLife() {
     const bel = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), belly); bel.position.set(0, 0.09, 0.05); g.add(bel);
     let x, z, t = 0; do { x = lerp(DIAG.x0 + 10, DIAG.x1 - 10, Math.random()); z = lerp(DIAG.z0 + 10, DIAG.z1 - 6, Math.random()); } while (insideSolid(x, z, 1) && ++t < 30);
     g.position.set(x, 0.1, z); scene.add(g);
+    g.rotation.order = 'YXZ';
     squirrels.push({ g, x, z, tx: x, tz: z, wait: Math.random() * 3, ph: Math.random() * 6 });
   }
 }
+const FEED = { t: 0, fed: 0 };
+function feedSquirrels() { FEED.t = 9; FEED.fed = 0; toast('You open a bag of peanuts. The Diag squirrels have no fear…'); act('squirrels'); }
 function updateSquirrels(dt) {
   if (Math.hypot(me.pos.x - 20, me.pos.z + 10) > 220) return;
+  if (FEED.t > 0) { FEED.t -= dt; let k = 0;
+    for (const s of squirrels) { if (Math.hypot(me.pos.x - s.x, me.pos.z - s.z) > 60) continue; const a = k++ * 2.4; s.tx = me.pos.x + Math.sin(a) * (0.9 + (k % 3) * 0.35); s.tz = me.pos.z + Math.cos(a) * (0.9 + (k % 3) * 0.35); s.wait = -3; }
+    if (FEED.t <= 0) { const n = squirrels.filter(s => Math.hypot(me.pos.x - s.x, me.pos.z - s.z) < 2.5).length; toast(n ? n + ' squirrels fed. They will remember you.' : 'The squirrels were busy. Try again closer to the lawns.'); if (n) missionEvent('squirrel'); for (const s of squirrels) { s.wait = 0; s.g.rotation.x = 0; } } }
   for (const s of squirrels) {
+    if (FEED.t > 0 && s.wait === -3) { const dx = s.tx - s.x, dz = s.tz - s.z, L = Math.hypot(dx, dz); if (L > 0.15) { const st = Math.min(L, 5 * dt); s.x += dx / L * st; s.z += dz / L * st; s.g.rotation.y = Math.atan2(dx, dz); s.ph += dt * 14; s.g.position.y = 0.1 + Math.abs(Math.sin(s.ph)) * 0.12; s.g.rotation.x = 0; } else { s.g.rotation.y = Math.atan2(me.pos.x - s.x, me.pos.z - s.z); s.g.rotation.x = -0.6; s.g.position.y = 0.12 + Math.abs(Math.sin(performance.now() / 120 + s.ph)) * 0.02; } s.g.position.x = s.x; s.g.position.z = s.z; continue; }
     const dm = Math.hypot(me.pos.x - s.x, me.pos.z - s.z);
     if (dm < 3.5 && s.wait > -1) { const a = Math.atan2(s.x - me.pos.x, s.z - me.pos.z) + (Math.random() - 0.5); s.tx = s.x + Math.sin(a) * 8; s.tz = s.z + Math.cos(a) * 8; s.wait = -2; }
     const dx = s.tx - s.x, dz = s.tz - s.z, L = Math.hypot(dx, dz);
@@ -1011,6 +1031,7 @@ function buildDiag() {
   const m = blockM(1.3, 0.02, 0xb08d57, null); m.rotation.x = -Math.PI / 2; m.position.set(-1, 0.215, 6.2); scene.add(m);
   buildDiagLife();
   landmarks['The Diag'] = { x: -1, z: 16 };
+  interactables.push({ x: 14, z: 22, r: 4, label: 'Feed the Diag squirrels', act: () => feedSquirrels() });
   interactables.push({ x: -1, z: 6.2, r: 3.3, label: 'Start the Campus Dash', act: () => startDash(), onEnter: () => toast('You stepped on the M. Legend says you will fail your first blue book exam.') });
   // The Cube (Endover) balanced on a corner
   const cx = -304.3, cz = 121.6;
@@ -1455,6 +1476,7 @@ function poseFor(u, speed, dt, mode, k) {
   if (mode === 'stance2') { P.hl = P.hr = -0.75; P.kl = P.kr = 1.15; P.lean = 0.45; P.dy = -0.24; P.al = P.ar = -0.35; P.el = P.er = -0.6; P.sl = 0.15; P.sr = -0.15; return P; }
   if (mode === 'block') { const s = Math.sin(ph * 1.4) * 0.25; P.hl = -0.9 + s; P.hr = -0.9 - s; P.kl = P.kr = 1.2; P.lean = 0.55; P.dy = -0.22; P.al = P.ar = -1.35; P.el = P.er = -0.5; P.sl = 0.25; P.sr = -0.25; return P; }
   if (mode === 'down') { P.hl = P.hr = 0.1; P.kl = 0.2; P.kr = 0.5; P.al = -2.8; P.ar = -2.5; P.pitch = 1.48; P.dy = -0.05; return P; }
+  if (mode === 'sled') { P.hl = P.hr = -1.45; P.kl = P.kr = 0.25; P.dy = -0.6; P.al = P.ar = -0.7; P.el = P.er = -0.5; P.lean = -0.1; return P; }
   if (mode === 'kneel') { P.hl = -1.5; P.hr = 0.05; P.kl = 1.6; P.kr = 1.6; P.dy = -0.48; P.al = -0.4; P.ar = -0.4; P.el = P.er = -1.2; return P; }
   if (mode === 'throw') { // k: 0 = wind up, 1 = release
     P.hl = -0.4; P.hr = 0.2; P.kl = 0.4; P.kr = 0.3; P.lean = lerp(-0.12, 0.25, k); P.roll = 0;
@@ -1486,7 +1508,7 @@ function animatePerson(p, speed, dt, mode, k) {
   R(u.body, 'x', P.lean + P.pitch); R(u.body, 'z', P.roll); R(u.head, 'x', P.head || 0);
   u.baseY += (P.dy - u.baseY) * f; u.body.position.y = u.baseY;
   // keep the feet on the ground whatever the pose (no sinking into the turf)
-  if (u.feet && mode !== 'down' && mode !== 'bike' && mode !== 'climb' && mode !== 'air') {
+  if (u.feet && mode !== 'down' && mode !== 'sled' && mode !== 'bike' && mode !== 'climb' && mode !== 'air') {
     p.updateMatrixWorld(true); const gy = p.getWorldPosition(_fv).y; let lo = 1e9;
     for (const ft of u.feet) lo = Math.min(lo, ft.getWorldPosition(_fv).y - 0.045 - gy);
     const corr = mode === 'celebrate' ? Math.max(0, -lo) : -lo;
@@ -2376,19 +2398,61 @@ function portico(e, o) { // classical front: steps, a row of columns, entablatur
   addSolid({ f: (() => { const P = (a, d) => [e.px + (-e.nz) * a + e.nx * d, e.pz + e.nx * a + e.nz * d]; const c = [P(-W / 2, 0), P(W / 2, 0), P(W / 2, D2 + 1.5), P(-W / 2, D2 + 1.5)]; let r = c.flat(); if (ringArea(r) < 0) r = reverseRing(r); return r; })(), top: base, mh: 0, name: 'steps', kind: 9 });
   return g;
 }
+function towerBay(e, o) { // projecting limestone entrance bay (Union, League): arched doorway, stacked window strips, crenellated top, steps
+  const g = wallFrame(e), L = c => new THREE.MeshLambertMaterial({ color: c }), stone = L(o.stone || 0xddd3bd), dark = new THREE.MeshLambertMaterial({ color: 0x27303a, emissive: 0x2a1c0c });
+  const bw = o.w, H = (e.h || 15) + (o.extra || 0), D2 = o.depth || 1.6;
+  const bay = new THREE.Mesh(new THREE.BoxGeometry(bw, H, D2), stone); bay.position.set(0, H / 2, D2 / 2); g.add(bay);
+  if (o.brickTower) { const t = new THREE.Mesh(new THREE.BoxGeometry(bw + 3, H + 3, D2 * 0.6), L(o.brickTower)); t.position.set(0, (H + 3) / 2, D2 * 0.3 - 0.4); g.add(t); }
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(bw / 9, 0.9, D2 + 0.1), stone); m.position.set(-bw / 2 + bw / 18 + i * bw / 4 - (i === 4 ? bw / 9 : 0), H + 0.45, D2 / 2); g.add(m); }
+  const dw = Math.min(3.2, bw * 0.4); const door = new THREE.Mesh(new THREE.PlaneGeometry(dw, 3.2), L(0x5a3a22)); door.position.set(0, 1.6 + 0.6, D2 + 0.02); g.add(door);
+  const arch = new THREE.Mesh(new THREE.CircleGeometry(dw / 2, 16, 0, Math.PI), L(0x5a3a22)); arch.position.set(0, 3.8, D2 + 0.02); g.add(arch);
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(dw / 2 - 0.25, 16, 0, Math.PI), glowMat(0xffd9a8)); fan.position.set(0, 3.85, D2 + 0.03); g.add(fan);
+  const cols = o.cols || 3, sw = bw * 0.6 / cols;
+  for (let c = 0; c < cols; c++) { const x = -bw * 0.3 + (c + 0.5) * sw; const w = new THREE.Mesh(new THREE.PlaneGeometry(sw * 0.75, H - 8.5), dark); w.position.set(x, 6 + (H - 8.5) / 2, D2 + 0.02); g.add(w);
+    for (let y = 9; y < H - 2.5; y += 3.6) { const sp = new THREE.Mesh(new THREE.PlaneGeometry(sw * 0.8, 0.5), stone); sp.position.set(x, y, D2 + 0.03); g.add(sp); } }
+  if (o.text) { const t = textPanel(bw * 0.85, 0.7, o.text, '#' + new THREE.Color(o.stone || 0xddd3bd).getHexString(), '#5a5446', '600 44px Georgia, serif'); t.position.set(0, 5.3, D2 + 0.03); g.add(t); }
+  const steps = 4; for (let i = 0; i < steps; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(bw + 4 - i * 0.6, 0.18, 3 - i * 0.5), stone); st.position.set(0, 0.09 + i * 0.18, D2 + (3 - i * 0.5) / 2); g.add(st); }
+  addSolid({ f: (() => { const P = (a, d) => [e.px + (-e.nz) * a + e.nx * d, e.pz + e.nx * a + e.nz * d]; const c = [P(-bw / 2, 0), P(bw / 2, 0), P(bw / 2, D2), P(-bw / 2, D2)]; let r = c.flat(); if (ringArea(r) < 0) r = reverseRing(r); return r; })(), top: H, mh: 0, name: o.name || 'bay', kind: 2 });
+  return g;
+}
+const FRONTS = {};
+function screenFront(e, o) { // pier-and-window front (from photos): steps, square piers, tall windows over doors, a band carrying the carved name, optional medallions and copper cornice
+  const g = wallFrame(e), L = c => new THREE.MeshLambertMaterial({ color: c }), W = Math.min(o.w || e.L - 4, e.L - 1), H = o.h, D2 = o.depth || 1.2;
+  const pier = L(o.pier), stone = L(o.stone || o.pier), glass = new THREE.MeshLambertMaterial({ color: 0x27303a, emissive: 0x2a1c0c }), wood = L(o.door || 0x5a3e26);
+  const steps = o.steps || 4; for (let i = 0; i < steps; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(W + 2 - i * 0.5, 0.2, 2.4 + D2 - i * 0.5), stone); st.position.set(0, 0.1 + i * 0.2, (2.4 + D2 - i * 0.5) / 2); g.add(st); }
+  const base = steps * 0.2, bayW = W / o.n, pierW = bayW * (o.pierFrac || 0.32), bandY = H - (o.band || 2.2);
+  if (o.panel) { const p = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, bandY - base, 0.3), L(o.panel)); p.position.set(0, base + (bandY - base) / 2, 0.15); g.add(p); }
+  for (let i = 0; i <= o.n; i++) { const x = -W / 2 + i * bayW; const pm = new THREE.Mesh(new THREE.BoxGeometry(pierW, bandY - base, D2), pier); pm.position.set(x, base + (bandY - base) / 2, D2 / 2); g.add(pm); }
+  for (let i = 0; i < o.n; i++) { const x = -W / 2 + (i + 0.5) * bayW, ww = bayW - pierW - 0.3; const doorH = o.doors && (o.doors === 'all' || Math.abs(i - (o.n - 1) / 2) < 1.1) ? 3 : 0;
+    if (doorH) { const d = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(ww, 2.4), doorH), wood); d.position.set(x, base + doorH / 2, 0.32); g.add(d); }
+    const wy0 = base + (doorH ? doorH + 0.5 : 0.9), wh = bandY - 0.6 - wy0; const w = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), glass); w.position.set(x, wy0 + wh / 2, 0.32); g.add(w);
+    for (let k = 1; k < 4; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(ww, 0.08), L(0x1b1f24)); m.position.set(x, wy0 + wh * k / 4, 0.33); g.add(m); }
+    if (o.medallion) { const m = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.7, pierW * 0.4), 20), stone); m.position.set(-W / 2 + i * bayW, bandY - 1.3, D2 + 0.02); g.add(m); } }
+  const band = new THREE.Mesh(new THREE.BoxGeometry(W + 1, H - bandY, D2 + 0.2), L(o.bandCol || o.pier)); band.position.set(0, bandY + (H - bandY) / 2, D2 / 2); g.add(band);
+  if (o.cornice) { const c = new THREE.Mesh(new THREE.BoxGeometry(W + 1.8, 0.6, D2 + 1), L(o.cornice)); c.position.set(0, H + 0.3, D2 / 2 + 0.3); g.add(c); }
+  if (o.text) { const bg = '#' + new THREE.Color(o.bandCol || o.pier).getHexString(); const t = textPanel(Math.min(W * 0.85, o.text.length * 0.8), 1, o.text, bg, o.textCol || '#e6dcc6', '600 50px Georgia, serif'); t.position.set(0, bandY + (H - bandY) / 2, D2 + 0.12); g.add(t); }
+  addSolid({ f: (() => { const P = (a, d) => [e.px + (-e.nz) * a + e.nx * d, e.pz + e.nx * a + e.nz * d]; const c = [P(-W / 2, 0), P(W / 2, 0), P(W / 2, D2 + 2), P(-W / 2, D2 + 2)]; let r = c.flat(); if (ringArea(r) < 0) r = reverseRing(r); return r; })(), top: base, mh: 0, name: 'steps', kind: 9 });
+  return g;
+}
 function buildLandmarkFronts() { // signature fronts of the big central-campus buildings, from photos
   const F = [
     ['Angell Hall', -1, 0, { n: 8, h: 15, w: 34, r: 0.75, col: 0xe1d8c5, text: 'ANGELL HALL', depth: 3.4, arches: 0 }], // eight giant Doric columns on State Street
-    ['Hill Auditorium', 0, 1, { n: 4, h: 12, w: 16, r: 0.55, col: 0xe2d6bf, text: 'HILL AUDITORIUM', depth: 2.2, arches: 3 }], // limestone screen of columns, three tall arched windows
     ['University of Michigan Museum of Art', -1, 0, { n: 4, h: 10, w: 13, r: 0.45, col: 0xe6ded0, text: 'ALUMNI MEMORIAL HALL', depth: 2.4 }],
     ['William L. Clements Library', 0, -1, { n: 4, h: 8, w: 14, r: 0.42, col: 0xe8e0cf, text: 'WILLIAM L. CLEMENTS LIBRARY', depth: 2.6, arches: 3 }], // three-arched loggia
-    ['Michigan Union', 1, 0, { n: 2, h: 7, w: 10, r: 0.5, col: 0xd9cfba, text: 'MICHIGAN UNION', depth: 1.6, arches: 3 }],
     ['Rackham School of Graduate Studies', 0, 1, { n: 6, h: 9, w: 18, r: 0.45, col: 0xe0d8c6, text: 'HORACE H. RACKHAM', depth: 2, door: 0x6a5232 }],
-    ['Hatcher Graduate Library', 0, -1, { n: 6, h: 11, w: 22, r: 0.55, col: 0xdcd2bd, text: 'HATCHER GRADUATE LIBRARY', depth: 2.4 }],
-    ['Michigan League', 0, 1, { n: 2, h: 6, w: 9, r: 0.4, col: 0xd9cfba, text: 'MICHIGAN LEAGUE', depth: 1.4, arches: 3 }],
   ];
   const done = [];
-  for (const [name, dx, dz, o] of F) { try { const e = frontEdge(name, dx, dz, 12); if (!e) continue; portico(e, o); done.push(name); } catch (err) { console.warn(name, err); } }
+  for (const [name, dx, dz, o] of F) { try { const e = frontEdge(name, dx, dz, 12); if (!e) continue; portico(e, o); FRONTS[name] = e; done.push(name); } catch (err) { console.warn(name, err); } }
+  const S = [ // pier-and-window fronts matched to photos
+    ['Hill Auditorium', 0, 1, { n: 5, h: 13, w: 22, pier: 0xe3d8c2, panel: 0xd9cdb4, bandCol: 0x8a4630, text: 'HILL AUDITORIUM', doors: 'all', pierFrac: 0.3, band: 2.6, cornice: 0x9a4a32 }], // cream limestone screen with 6 piers and doors in brick, name carved above, red tile roofline
+    ['Hatcher Graduate Library', 0, -1, { n: 7, h: 13, w: 30, pier: 0x7e4330, stone: 0xd8cfbc, bandCol: 0x7e4330, text: 'GRADUATE LIBRARY', doors: 1, medallion: 1, pierFrac: 0.38, band: 2.4, cornice: 0x5e8f7e, steps: 5 }], // dark brick piers, tall windows, round medallions, green copper cornice, broad steps
+  ];
+  const T = [ // limestone entrance bays, from photos
+    ['Michigan Union', 1, 0, { w: 9, extra: 6, brickTower: 0x8a4a36, text: 'MICHIGAN UNION', cols: 3, name: 'Michigan Union' }], // brick tower over a limestone bay on State Street
+    ['Michigan League', 0, 1, { w: 10, extra: 2, text: 'MICHIGAN LEAGUE', cols: 3, name: 'Michigan League' }],
+  ];
+  for (const [name, dx, dz, o] of T) { try { const e = frontEdge(name, dx, dz, 12); if (!e) continue; towerBay(e, o); FRONTS[name] = e; done.push(name); } catch (err) { console.warn(name, err); } }
+  for (const [name, dx, dz, o] of S) { try { const e = frontEdge(name, dx, dz, 12); if (!e) continue; screenFront(e, o); FRONTS[name] = e; done.push(name); } catch (err) { console.warn(name, err); } }
   console.log('landmark fronts', done.length, done.join(', '));
 }
 function openFront(name) { // longest edge of a named building whose outside is open ground (a street or lawn)
@@ -2398,7 +2462,7 @@ function openFront(name) { // longest edge of a named building whose outside is 
   if (best) best.h = D.B[bi][0]; return best;
 }
 function dormFront(name, label, o) { // entrance: stone surround, lit double doors, a canopy and the carved name
-  const e = openFront(name); if (!e) return false; o = o || {};
+  const e = openFront(name); if (!e) return false; o = o || {}; FRONTS[name] = e;
   const g = wallFrame(e), L = c => new THREE.MeshLambertMaterial({ color: c }), stone = L(o.stone || 0xd9cfba);
   const sur = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.2, 0.35), stone); sur.position.set(0, 2.1, 0.17); g.add(sur);
   const door = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.9), glowMat(0xb88a52)); door.position.set(0, 1.45, 0.36); g.add(door);
@@ -2535,7 +2599,36 @@ function buildYost() { // Yost Ice Arena: walk in and skate (slippery!) under th
   interactables.push({ x: r.x, z: r.z + L / 2 - 2, r: 2.6, label: 'Leave Yost', act: exitRoom });
   interactables.push({ x: at.px + at.nx * 2, z: at.pz + at.nz * 2, r: 3, label: 'Go into Yost Ice Arena (skate!)', act: () => { act('yost_skate'); enterRoom(r); missionEvent('yost'); } });
 }
+const SLED = { on: false, tray: null, v: new THREE.Vector2(), t: 0 };
+function buildSledHill() {
+  const R = 30, S = 48, pos = [], idx = [];
+  for (let i = 0; i <= R; i++) for (let j = 0; j < S; j++) { const d = HILL.r * i / R, a = j / S * Math.PI * 2, x = HILL.x + Math.sin(a) * d, z = HILL.z + Math.cos(a) * d; pos.push(x, hillH(x, z) + 0.06 - (i === R ? 0.08 : 0), z); }
+  for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * S + j, b = i * S + (j + 1) % S, c = a + S, d = b + S; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xf4f7fb })); m.receiveShadow = true; scene.add(m);
+  // sled tracks and a few sledders
+  for (let k = 0; k < 6; k++) { const a = k * 1.05 + 0.3, tr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, HILL.r * 0.8), new THREE.MeshBasicMaterial({ color: 0xdfe6ee })); const mx = HILL.x + Math.sin(a) * HILL.r * 0.45, mz = HILL.z + Math.cos(a) * HILL.r * 0.45; tr.position.set(mx, hillH(mx, mz) + 0.12, mz); tr.rotation.order = 'YXZ'; tr.rotation.y = a; tr.rotation.x = -Math.PI / 2 + Math.atan(HILL.h * Math.PI / (2 * HILL.r)) * 0.8; scene.add(tr); }
+  SLED.tray = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 1.05), new THREE.MeshLambertMaterial({ color: 0xc23a2b })); SLED.tray.visible = false; scene.add(SLED.tray);
+  const top = { x: HILL.x, z: HILL.z };
+  const sign = textPanel(4.2, 0.9, 'ARB SLEDDING HILL', '#00274c', '#ffcb05', '700 40px Oswald, Impact, sans-serif'); sign.position.set(top.x + 3.5, HILL.h + 2.4, top.z + 1.2); scene.add(sign);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), new THREE.MeshLambertMaterial({ color: 0x5a4632 })); post.position.set(top.x + 3.5, HILL.h + 1.2, top.z + 1.15); scene.add(post);
+  interactables.push({ x: top.x, z: top.z + 2, r: 3.5, label: 'Grab a dining hall tray and sled down', act: () => { if (SLED.on) return; SLED.on = true; SLED.t = 0; SLED.v.set(Math.sin(me.heading) * 5, Math.cos(me.heading) * 5); SLED.tray.visible = true; act('sled'); toast('Tray sledding, a Michigan tradition. A/D to steer.', 3); } });
+  landmarks['Arb sledding hill'] = { x: top.x, z: top.z + 3 };
+}
+function sledUpdate(dt, steer) { // returns true while the tray owns the player
+  if (!SLED.on) return false;
+  SLED.t += dt; const e = 0.8, gx = (hillH(me.pos.x + e, me.pos.z) - hillH(me.pos.x - e, me.pos.z)) / (2 * e), gz = (hillH(me.pos.x, me.pos.z + e) - hillH(me.pos.x, me.pos.z - e)) / (2 * e);
+  SLED.v.x -= gx * 22 * dt; SLED.v.y -= gz * 22 * dt; const sp = SLED.v.length();
+  if (sp > 0.1 && steer) { const a = -steer * 1.6 * dt; const c = Math.cos(a), s2 = Math.sin(a); SLED.v.set(SLED.v.x * c - SLED.v.y * s2, SLED.v.x * s2 + SLED.v.y * c); }
+  SLED.v.multiplyScalar(Math.exp(-dt * (hillH(me.pos.x, me.pos.z) > 0.05 ? 0.12 : 0.9)));
+  me.pos.x += SLED.v.x * dt; me.pos.z += SLED.v.y * dt; me.pos.y = groundAt(me.pos.x, me.pos.z, me.pos.y + 1); me.vy = 0; me.grounded = true;
+  if (sp > 0.3) me.heading = Math.atan2(SLED.v.x, SLED.v.y); me.speed = sp;
+  SLED.tray.position.set(me.pos.x, me.pos.y + 0.12, me.pos.z); SLED.tray.rotation.set(-gz * 0.6, me.heading, gx * 0.6, 'YXZ');
+  if (SLED.t > 1 && (sp < 0.6 || hillH(me.pos.x, me.pos.z) <= 0 && sp < 2)) { SLED.on = false; SLED.tray.visible = false; me.speed = 0; toast('What a run! Climb back up for another.'); missionEvent('sled'); }
+  return true;
+}
 function buildFeatured() {
+  try { buildSledHill(); } catch (e) { console.warn(e); }
   try { buildYost(); } catch (e) { console.warn(e); }
   try { buildBuses(); } catch (e) { console.warn(e); }
   try { buildZingermans(); } catch (e) { console.warn(e); }
@@ -2850,10 +2943,14 @@ const MISSIONS = [
   { id: 'dash', title: 'Campus Dash', steps: [
     { txt: 'Step on the M on the Diag and finish the Campus Dash', at: () => ({ x: -1, z: 6.2 }), ev: 'dash' },
   ], reward: 'You ran across campus. Your 8 AM is still early, though.' },
+  { id: 'squirrel', title: 'Diag squirrels', steps: [
+    { txt: 'Feed the Diag squirrels (E by the lawn east of the M)', at: () => ({ x: 14, z: 22 }), ev: 'squirrel' },
+  ], reward: 'The Diag squirrels are the most fearless on earth. Now you know why.' },
   { id: 'winter', title: 'Winter in Ann Arbor', steps: [
     { txt: 'Hit 5 students with snowballs (T) on the Diag', at: () => ({ x: -1, z: 16 }), ev: 'snowhit', n: 5 },
     { txt: 'Skate at Yost Ice Arena', at: () => (landmarks['Yost Ice Arena']) || { x: -233, z: 1016 }, ev: 'yost' },
     { txt: 'Hear the Burton Tower carillon', at: () => landmarks['Burton Memorial Tower'], ev: 'carillon' },
+    { txt: 'Tray-sled down the Arb hill', at: () => landmarks['Arb sledding hill'], ev: 'sled' },
   ], reward: 'Snowballs, skating and bells. Peak Michigan winter.' },
   { id: 'hero', title: 'Campus web-slinger', steps: [
     { txt: 'Swing from a rooftop with your web (hold R)', at: () => ({ x: 330, z: 175 }), ev: 'web' },
@@ -3005,6 +3102,8 @@ function updatePlayer(dt) {
     me.lean = lerp(me.lean || 0, -me.steerV * Math.min(1, Math.abs(me.speed) / 7) * 0.32, 1 - Math.exp(-dt * 6));
     me.pos.x += Math.sin(me.heading) * me.speed * dt; me.pos.z += Math.cos(me.heading) * me.speed * dt;
     mode = 'bike';
+  } else if (SLED.on && sledUpdate(dt, (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - input.x)) {
+    mode = 'sled';
   } else if (webUpdate(dt, mx, mz, mag, jump)) {
     mode = WEB.on ? 'climb' : 'air';
   } else {
@@ -3206,6 +3305,7 @@ function drawMap() {
 }
 function teleport(x, z) {
   let tx = x, tz = z; for (let k = 0; k < 30 && insideSolid(tx, tz, 0.5); k++) { tx += 4; }
+  if (SLED.on) { SLED.on = false; SLED.tray.visible = false; }
   me.pos.set(tx, stadiumH(tx, tz), tz); me.vy = 0; if (me.onBike) { me.bike.position.copy(me.pos); } else if (me.bikeOut) { me.bike.visible = false; me.bikeOut = false; }
   cam.snap = true; updateChunkVis(true);
 }
@@ -3543,7 +3643,7 @@ async function boot() {
     await step(1, '');
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
