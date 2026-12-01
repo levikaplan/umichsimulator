@@ -1007,6 +1007,47 @@ function buildDiagLife() {
 }
 const FEED = { t: 0, fed: 0 };
 function feedSquirrels() { FEED.t = 9; FEED.fed = 0; toast('You open a bag of peanuts. The Diag squirrels have no fear…'); act('squirrels'); }
+// a campus tour walking backwards across the Diag, with prospective students and parents in tow
+const TOUR = { on: false, guide: null, group: [], path: [], s: 0, dir: 1, wait: 0, act: null, line: 0 };
+const TOUR_LINES = [
+  'Guide: "Welcome to the Diag! Whatever you do, don\u2019t step on the M. Legend says you\u2019ll fail your first blue book exam."',
+  'Guide: "Michigan was founded in Detroit in 1817 and moved here to Ann Arbor in 1837."',
+  'Guide: "JFK first proposed the Peace Corps on the steps of the Michigan Union, at two in the morning, in 1960."',
+  'Guide: "Burton Tower\u2019s carillon has 55 bells. You\u2019ll hear it every afternoon."',
+  'Guide: "The Big House is the largest stadium in the United States. Over 100,000 fans every home game."',
+  'Guide: "Push the Cube in Regents Plaza and it spins. Every student does it at least once."',
+  'Guide: "Students paint the Rock at Hill and Washtenaw almost every night. Feel free to add a coat."',
+  'Guide: "And yes, I really can walk backwards the whole tour. It\u2019s in the job description."',
+];
+function buildTour() {
+  const pts = [[-58, -56], [-1, 2], [95, 36]]; for (const [x, z] of pts) if (insideSolid(x, z, 1)) return;
+  for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; for (let k = 1; k < 20; k++) if (insideSolid(ax + (bx - ax) * k / 20, az + (bz - az) * k / 20, 1)) return; }
+  TOUR.path = pts; let L = 0; TOUR.cum = [0]; for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); TOUR.cum.push(L); } TOUR.len = L;
+  TOUR.guide = makePerson({ ...randomLook(4242), coat: 0x00274c, hat: 'maize', scarf: true }); scene.add(TOUR.guide);
+  const sign = textPanel(1.4, 0.45, 'CAMPUS TOUR', '#ffcb05', '#00274c', '700 40px Oswald, Impact, sans-serif'); sign.material.side = THREE.DoubleSide; sign.position.set(0.35, 2.5, 0); TOUR.guide.add(sign);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 5), new THREE.MeshLambertMaterial({ color: 0x333333 })); stick.position.set(0.35, 1.85, 0); TOUR.guide.add(stick);
+  for (let i = 0; i < 9; i++) { const p = makePerson(randomLook(5100 + i * 7)); p.userData.off = [(i % 3 - 1) * 1.1 + (Math.random() - 0.5) * 0.3, 2.6 + Math.floor(i / 3) * 1.05 + Math.random() * 0.3]; scene.add(p); TOUR.group.push(p); }
+  TOUR.act = { x: 0, z: 0, r: 4, label: 'Listen to the tour guide', act: () => { toast(TOUR_LINES[TOUR.line++ % TOUR_LINES.length], 6); act('tour'); missionEvent('tour'); } };
+  interactables.push(TOUR.act); TOUR.on = true;
+}
+function tourAt(s) { s = clamp(s, 0, TOUR.len); let i = 1; while (i < TOUR.cum.length - 1 && TOUR.cum[i] < s) i++; const a = TOUR.path[i - 1], b = TOUR.path[i], t = (s - TOUR.cum[i - 1]) / (TOUR.cum[i] - TOUR.cum[i - 1]); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])]; }
+function updateTour(dt) {
+  if (!TOUR.on) return; const far = Math.hypot(me.pos.x - 20, me.pos.z + 10) > 260; TOUR.guide.visible = !far; TOUR.group.forEach(p => p.visible = !far); if (far) return;
+  let moving = false;
+  if (TOUR.wait > 0) TOUR.wait -= dt;
+  else { const prev = TOUR.s; TOUR.s += TOUR.dir * 1.0 * dt; moving = true;
+    for (const c of TOUR.cum) if ((prev - c) * (TOUR.s - c) < 0 && c > 0 && c < TOUR.len) { TOUR.wait = 14; TOUR.s = c; }
+    if (TOUR.s >= TOUR.len || TOUR.s <= 0) { TOUR.s = clamp(TOUR.s, 0, TOUR.len); TOUR.dir *= -1; TOUR.wait = 10; } }
+  const [gx, gz, h] = tourAt(TOUR.s), fwd = TOUR.dir > 0 ? h : h + Math.PI; // the guide faces the group, walking backwards
+  TOUR.guide.position.set(gx, 0, gz); TOUR.guide.rotation.y = fwd + Math.PI; animatePerson(TOUR.guide, moving ? 1.0 : 0, dt, moving ? 'walk' : (Math.sin(performance.now() / 900) > 0.6 ? 'highfive' : 'walk'));
+  TOUR.act.x = gx; TOUR.act.z = gz;
+  const fx = Math.sin(fwd), fz = Math.cos(fwd), rx = fz, rz = -fx;
+  for (const p of TOUR.group) { const [ox, oz] = p.userData.off, tx = gx - fx * oz + rx * ox, tz = gz - fz * oz + rz * ox; if (!p.userData.placed || Math.hypot(tx - p.position.x, tz - p.position.z) > 12) { p.position.set(tx, 0, tz); p.userData.placed = true; }
+    const dx = tx - p.position.x, dz = tz - p.position.z, d = Math.hypot(dx, dz);
+    if (d > 0.08) { const st = Math.min(d, (d > 3 ? 2.2 : 1.15) * dt); p.position.x += dx / d * st; p.position.z += dz / d * st; }
+    if (d > 0.3) p.rotation.y = Math.atan2(dx, dz); else { let want = Math.atan2(gx - p.position.x, gz - p.position.z), dd = want - p.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); p.rotation.y += dd * Math.min(1, dt * 3); }
+    animatePerson(p, d > 0.3 ? Math.min(2.2, d) : 0, dt, 'walk'); }
+}
 function updateSquirrels(dt) {
   if (Math.hypot(me.pos.x - 20, me.pos.z + 10) > 220) return;
   if (FEED.t > 0) { FEED.t -= dt; let k = 0;
@@ -2207,6 +2248,7 @@ function buildBusinesses() {
       const opts = (BIZ_DO[cat] || BIZ_DO.shop)(name); toast(opts[Math.floor(Math.random() * opts.length)], 4.5);
       if (!visitedBiz.has(name)) { visitedBiz.add(name); store.set('mq.biz', [...visitedBiz]); } missionEvent('shop');
     } });
+    if (/^(Pizza House|Insomnia Cookies|Jimmy John's|Domino's|Cottage Inn|NYPD|Mr\. Spot's)/.test(name)) interactables.push({ x: ix - best.nz * 2.6, z: iz + best.nx * 2.6, r: 2.2, label: 'Start a late-night delivery for ' + name, act: () => startDelivery(name) });
     if (/^(Zingerman|Comet Coffee|Michigan Theater|State Theatre|Pizza House|Brown Jug|Literati|Blimpy|Insomnia Cookies|Good Time Charley|Rick's|Frita|Ashley's|Fleetwood)/.test(name)) landmarks[name] = { x: ix, z: iz, biz: true };
   }
   for (let i = 0; i < atlases.length; i++) {
@@ -2434,6 +2476,23 @@ function screenFront(e, o) { // pier-and-window front (from photos): steps, squa
   addSolid({ f: (() => { const P = (a, d) => [e.px + (-e.nz) * a + e.nx * d, e.pz + e.nx * a + e.nz * d]; const c = [P(-W / 2, 0), P(W / 2, 0), P(W / 2, D2 + 2), P(-W / 2, D2 + 2)]; let r = c.flat(); if (ringArea(r) < 0) r = reverseRing(r); return r; })(), top: base, mh: 0, name: 'steps', kind: 9 });
   return g;
 }
+function buildNickels() { // Nickels Arcade (1918) on State St: cream terracotta front, two giant columns in the arcade mouth, name in the frieze, glass-roofed passage behind
+  const e = frontEdge('Nickels Arcade', 1, 0, 12); if (!e) return; const g = wallFrame(e), L = c => new THREE.MeshLambertMaterial({ color: c });
+  const tx = -e.nz, tz = e.nx; let a0 = 0, bd = 1e9; for (const u of D.U || []) for (let i = 1; i < u.length; i += 2) { const d = Math.hypot(u[i] - e.px, u[i + 1] - e.pz); if (d < bd && d < 15) { bd = d; a0 = (u[i] - e.px) * tx + (u[i + 1] - e.pz) * tz; } }
+  const W = e.L, H = 12.5, cream = L(0xe8e2d2), trimM = L(0xd9d1bd), dark = new THREE.MeshLambertMaterial({ color: 0x2a3440, emissive: 0x1a140c }), ow = 6.4;
+  const bay = (x0, x1) => { if (x1 - x0 < 0.5) return; const w = x1 - x0, cx = (x0 + x1) / 2; const b = new THREE.Mesh(new THREE.BoxGeometry(w, H, 0.4), cream); b.position.set(cx, H / 2, 0.2); g.add(b);
+    for (const y of [5.6, 8.6]) { const n = Math.max(1, Math.round(w / 2.6)); for (let k = 0; k < n; k++) { const wx = x0 + (k + 0.5) * w / n; const wm = new THREE.Mesh(new THREE.PlaneGeometry(w / n - 0.7, 2.1), dark); wm.position.set(wx, y, 0.41); g.add(wm); } }
+    const sf = new THREE.Mesh(new THREE.PlaneGeometry(w - 1, 2.8), glowMat(0xffe4bd)); sf.position.set(cx, 1.9, 0.41); g.add(sf);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(w - 0.8, 0.5, 0.9), L(0x1d2733)); aw.position.set(cx, 3.6, 0.8); g.add(aw); };
+  bay(-W / 2, a0 - ow / 2); bay(a0 + ow / 2, W / 2);
+  for (const x of [a0 - ow / 2 - 0.5, a0 + ow / 2 + 0.5]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(1, H - 1.4, 0.9), trimM); pl.position.set(x, (H - 1.4) / 2, 0.45); g.add(pl); }
+  const cg = new THREE.CylinderGeometry(0.42, 0.48, 8.2, 16); for (const x of [a0 - 1.15, a0 + 1.15]) { const c = new THREE.Mesh(cg, cream); c.position.set(x, 4.1, 0.6); g.add(c); const cap = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 1.2), trimM); cap.position.set(x, 8.3, 0.6); g.add(cap); }
+  const lint = new THREE.Mesh(new THREE.BoxGeometry(ow + 2, H - 8.5, 0.9), cream); lint.position.set(a0, 8.5 + (H - 8.5) / 2, 0.45); g.add(lint);
+  const t = textPanel(ow + 0.5, 0.75, 'NICKELS ARCADE', '#e8e2d2', '#6a6252', '600 44px Georgia, serif'); t.position.set(a0, 9.6, 0.91); g.add(t);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow - 0.6, 3.2), new THREE.MeshLambertMaterial({ color: 0x9fb3c2, emissive: 0x2a3a48, transparent: true, opacity: 0.6, side: THREE.DoubleSide })); glass.position.set(a0, 8.3, -1.5); glass.rotation.x = -0.25; g.add(glass);
+  const corn = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.6, 1.1), trimM); corn.position.set(0, H + 0.3, 0.5); g.add(corn);
+  landmarks['Nickels Arcade'] = { x: e.px + e.nx * 6 + tx * a0, z: e.pz + e.nz * 6 + tz * a0 }; FRONTS['Nickels Arcade'] = e;
+}
 function buildLandmarkFronts() { // signature fronts of the big central-campus buildings, from photos
   const F = [
     ['Angell Hall', -1, 0, { n: 8, h: 15, w: 34, r: 0.75, col: 0xe1d8c5, text: 'ANGELL HALL', depth: 3.4, arches: 0 }], // eight giant Doric columns on State Street
@@ -2480,6 +2539,7 @@ function buildDorms() {
     ['Mosher-Jordan Hall', 'MOSHER-JORDAN', { arch: true }], ['Markley Hall', 'MARKLEY HALL', { canopy: 0x00274c }], ['Stockwell', 'STOCKWELL HALL', { arch: true }], ['Alice Lloyd Hall', 'ALICE LLOYD HALL', {}], ['Couzens Hall', 'COUZENS HALL', { arch: true }],
     ['Bursley Hall', 'BURSLEY HALL', { canopy: 0x00274c }], ['Martha Cook Building', 'MARTHA COOK', { arch: true, stone: 0xcfc6b2 }], ['Betsy Barbour Residence', 'BETSY BARBOUR', { arch: true }], ['Helen Newberry Residence', 'HELEN NEWBERRY', { arch: true }],
     ['Fletcher Hall', 'FLETCHER HALL', {}], ['Munger Graduate Residences', 'MUNGER RESIDENCES', { canopy: 0x2e3a44 }], ['Henderson House', 'HENDERSON HOUSE', {}]];
+  DORM_NAMES = L.map(x => x[0]);
   let n = 0; for (const [nm, lab, o] of L) { try { if (dormFront(nm, lab, o)) n++; } catch (e) { console.warn(nm, e); } }
   console.log('dorm fronts', n);
   const U = [['Shapiro Undergraduate Library', 'SHAPIRO LIBRARY · THE UGLI', { canopy: 0x2e3a44 }], ['Mason Hall', 'MASON HALL', {}], ['Haven Hall', 'HAVEN HALL', {}], ['Tisch Hall', 'TISCH HALL', {}],
@@ -2628,6 +2688,7 @@ function sledUpdate(dt, steer) { // returns true while the tray owns the player
   return true;
 }
 function buildFeatured() {
+  try { buildTour(); } catch (e) { console.warn(e); }
   try { buildSledHill(); } catch (e) { console.warn(e); }
   try { buildYost(); } catch (e) { console.warn(e); }
   try { buildBuses(); } catch (e) { console.warn(e); }
@@ -2636,6 +2697,7 @@ function buildFeatured() {
   { const e = frontEdge('Angell Hall', -1, 0, 12); if (e) interactables.push({ x: e.px + e.nx * 5.5, z: e.pz + e.nz * 5.5 + 9, r: 2.6, label: 'Play Fishbowl trivia', act: openTrivia }); }
   try { buildDorms(); } catch (e) { console.warn(e); }
   try { buildLandmarkFronts(); } catch (e) { console.warn(e); }
+  try { buildNickels(); } catch (e) { console.warn(e); }
   try { buildRoss(); } catch (e) { console.warn(e); }
   try { buildCharleys(); } catch (e) { console.warn(e); }
   try { buildStateTheatreInside(); } catch (e) { console.warn(e); }
@@ -2937,14 +2999,18 @@ const MISSIONS = [
   { id: 'eat', title: 'Eat like a local', steps: [
     { txt: 'Visit 3 real businesses on State St, South U or Main St (walk up to a sign)', n: 3, at: () => ({ x: -205, z: -235 }), ev: 'shop' },
   ], reward: 'You know your way around Ann Arbor now. Zingerman\u2019s next?' },
+  { id: 'deliver', title: 'Late-night delivery', steps: [
+    { txt: 'Start a delivery at Pizza House and get it to a dorm', at: () => landmarks['Pizza House'], ev: 'delivery' },
+  ], reward: 'Tips earned. Spend them at Rick’s or Charley’s.' },
   { id: 'meet', title: 'Make some friends', steps: [
     { txt: 'Talk to 3 students around campus', n: 3, ev: 'talk' },
   ], reward: 'Three new friends. Your group chat is about to get busy.' },
   { id: 'dash', title: 'Campus Dash', steps: [
     { txt: 'Step on the M on the Diag and finish the Campus Dash', at: () => ({ x: -1, z: 6.2 }), ev: 'dash' },
   ], reward: 'You ran across campus. Your 8 AM is still early, though.' },
-  { id: 'squirrel', title: 'Diag squirrels', steps: [
+  { id: 'squirrel', title: 'Life on the Diag', steps: [
     { txt: 'Feed the Diag squirrels (E by the lawn east of the M)', at: () => ({ x: 14, z: 22 }), ev: 'squirrel' },
+    { txt: 'Catch the campus tour on the Diag and listen in', at: () => TOUR.on && { x: TOUR.guide.position.x, z: TOUR.guide.position.z }, ev: 'tour' },
   ], reward: 'The Diag squirrels are the most fearless on earth. Now you know why.' },
   { id: 'winter', title: 'Winter in Ann Arbor', steps: [
     { txt: 'Hit 5 students with snowballs (T) on the Diag', at: () => ({ x: -1, z: 16 }), ev: 'snowhit', n: 5 },
@@ -3403,8 +3469,21 @@ function showRoute(pts) {
   routeMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: routeTex, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })); routeMesh.renderOrder = 2; scene.add(routeMesh);
 }
 
+let DORM_NAMES = [];
+function startDelivery(from) {
+  if (dash.on) return toast('Finish what you are doing first.');
+  const opts = DORM_NAMES.map(n => [n, FRONTS[n]]).filter(([n, e]) => e && Math.hypot(e.px - me.pos.x, e.pz - me.pos.z) > 150 && Math.hypot(e.px - me.pos.x, e.pz - me.pos.z) < 1100);
+  if (!opts.length) return toast('No orders right now. Try again later.');
+  const [dn, e] = opts[Math.floor(Math.random() * opts.length)]; const x = e.px + e.nx * 3.5, z = e.pz + e.nz * 3.5, d = Math.hypot(x - me.pos.x, z - me.pos.z);
+  const room = ['room 214', 'room 3112', 'the lobby', 'room 427', 'the 5th floor lounge', 'room 108'][Math.floor(Math.random() * 6)];
+  dash.kind = 'delivery'; dash.from = from; dash.limit = Math.round(d / 4.2 + 25); dash.cps = [{ x, z, name: dn + ', ' + room }]; dash.i = 0; dash.t = 0; dash.on = true;
+  if (!dash.ring) { dash.ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.22, 8, 32), new THREE.MeshBasicMaterial({ color: MAIZE })); scene.add(dash.ring); }
+  dash.ring.visible = true; dash.routeFor = -1; dash.routeT = 0; act('delivery');
+  toast(`Order up! ${from} to ${dn}, ${room}. ${dash.limit} s for a full tip. Grab your bike (B) and follow the maize path.`, 5);
+  $('#dash').classList.remove('hide');
+}
 function startDash() { act('campus_dash');
-  if (dash.on) return;
+  if (dash.on) return; dash.kind = 'dash';
   const pts = [];
   const pick = (re) => { const n = lookupNamed(re); if (n) pts.push({ ...edgePoint(n, -1, 6), name: n.name }); };
   pts.push({ x: -304, z: 128, name: 'The Cube' });
@@ -3429,7 +3508,14 @@ function updateDash(dt) {
   dash.ring.position.set(c.x, stadiumH(c.x, c.z) + 2.6, c.z); dash.ring.rotation.y += dt * 1.5;
   const d = Math.hypot(me.pos.x - c.x, me.pos.z - c.z);
   const best = store.get('mq.dashBest', 0);
-  $('#dash').innerHTML = `${dash.t.toFixed(1)}s<small>${dash.i + 1}/${dash.cps.length} · ${c.name} · ${Math.round(d)} m${best ? ' · best ' + best.toFixed(1) + 's' : ''}</small>`;
+  if (dash.kind === 'delivery') $('#dash').innerHTML = `${Math.max(0, dash.limit - dash.t).toFixed(0)}s<small>Delivery · ${c.name} · ${Math.round(d)} m${dash.t > dash.limit ? ' · late!' : ''}</small>`;
+  else $('#dash').innerHTML = `${dash.t.toFixed(1)}s<small>${dash.i + 1}/${dash.cps.length} · ${c.name} · ${Math.round(d)} m${best ? ' · best ' + best.toFixed(1) + 's' : ''}</small>`;
+  if (d < 4.2 && dash.kind === 'delivery') {
+    dash.on = false; dash.ring.visible = false; showRoute(null); const late = dash.t > dash.limit, tip = late ? 0 : 3 + Math.round((dash.limit - dash.t) / dash.limit * 9), pay = 8 + tip;
+    setCash(cash + pay); const n = store.get('mq.deliveries', 0) + 1; store.set('mq.deliveries', n);
+    toast(late ? `Delivered, but it's cold. $8 and a sigh. (${n} deliver${n === 1 ? "y" : "ies"})` : `Delivered in ${dash.t.toFixed(0)} s! $8 plus a $${tip} tip. (${n} deliver${n === 1 ? "y" : "ies"})`, 5); missionEvent('delivery'); track('delivery_done', { from: dash.from, late, t: Math.round(dash.t) });
+    setTimeout(() => $('#dash').classList.add('hide'), 4000); return;
+  }
   if (d < 4.2) {
     dash.i++;
     if (dash.i >= dash.cps.length) {
@@ -3643,7 +3729,7 @@ async function boot() {
     await step(1, '');
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
@@ -3682,7 +3768,7 @@ function frame() {
     updatePlayer(dt);
     updateDash(dt);
   }
-  updateCamera(dt); updateSun(); updateSnow(dt, t); updateSquirrels(dt); updateNPCs(dt); updateRicks(dt, t); updateRooms(dt, t); updateSnowballs(dt); updateBells(dt);
+  updateCamera(dt); updateSun(); updateSnow(dt, t); updateSquirrels(dt); updateTour(dt); updateNPCs(dt); updateRicks(dt, t); updateRooms(dt, t); updateSnowballs(dt); updateBells(dt);
   if ((visT -= dt) < 0) { visT = 0.4; updateChunkVis(); }
   if ((hudT -= dt) < 0) {
     hudT = 0.25; updateFFUI();
