@@ -2269,7 +2269,43 @@ function buildRoss() { // Stephen M. Ross School of Business (2009): buff brick 
     const ms = blockM(1.6, 0.12, MAIZE, NAVY); ms.position.set(-W * 0.3, 6, 0.3); g.add(ms);
   }
 }
+function frontEdge(name, dx, dz, minL) { // the facade of a named building facing a direction: the outermost long edge that faces it
+  let bi = -1, ba = 0; for (let i = 0; i < D.B.length; i++) { const b = D.B[i]; if (b[3] < 0 || NAMES[b[3]] !== name) continue; const a = Math.abs(ringArea(b.slice(6))); if (a > ba) { ba = a; bi = i; } }
+  if (bi < 0) return null; const f = D.B[bi].slice(6), n = f.length / 2; let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += f[2 * i]; cz += f[2 * i + 1]; } cx /= n; cz /= n;
+  let best = null, bs = -1e9;
+  for (let k = 0; k < n; k++) { const e = edgeOf(bi, k); if (e.L < (minL || 12) || e.nx * dx + e.nz * dz < 0.8) continue; const sc = e.px * dx + e.pz * dz; if (sc > bs) { bs = sc; best = e; } }
+  if (best) best.h = D.B[bi][0]; return best;
+}
+function portico(e, o) { // classical front: steps, a row of columns, entablature with the carved name, optional pediment and arched windows
+  const g = wallFrame(e), stone = new THREE.MeshLambertMaterial({ color: o.col || 0xe4dccb }), W = Math.min(o.w || e.L - 4, e.L - 1), H = o.h, D2 = o.depth || 2.6;
+  const steps = 4; for (let i = 0; i < steps; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(W + 1 - i * 0.4, 0.22, D2 + 1.6 - i * 0.45), stone); st.position.set(0, 0.11 + i * 0.22, (D2 + 1.6 - i * 0.45) / 2); g.add(st); }
+  const base = steps * 0.22, colG = new THREE.CylinderGeometry(o.r || 0.42, (o.r || 0.42) * 1.12, H - base - 1.6, 14);
+  for (let i = 0; i < o.n; i++) { const x = -W / 2 + 0.8 + i * (W - 1.6) / (o.n - 1); const c = new THREE.Mesh(colG, stone); c.position.set(x, base + (H - base - 1.6) / 2, D2 - 0.6); g.add(c); const cap = new THREE.Mesh(new THREE.BoxGeometry((o.r || 0.42) * 2.6, 0.3, (o.r || 0.42) * 2.6), stone); cap.position.set(x, H - 1.75, D2 - 0.6); g.add(cap); }
+  const ent = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 1.6, D2 + 0.3), stone); ent.position.set(0, H - 0.8, D2 / 2); g.add(ent);
+  if (o.text) { const t = textPanel(Math.min(W * 0.8, o.text.length * 0.75), 0.9, o.text, '#' + new THREE.Color(o.col || 0xe4dccb).getHexString(), '#5a5446', '600 50px Georgia, serif'); t.position.set(0, H - 0.8, D2 + 0.16); g.add(t); }
+  if (o.pediment) { const sh = new THREE.Shape(); sh.moveTo(-W / 2 - 0.3, 0); sh.lineTo(W / 2 + 0.3, 0); sh.lineTo(0, W * 0.16); sh.lineTo(-W / 2 - 0.3, 0); const pg = new THREE.ExtrudeGeometry(sh, { depth: D2 + 0.3, bevelEnabled: false }); const pm = new THREE.Mesh(pg, stone); pm.position.set(0, H, 0); g.add(pm); }
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(3.2, W * 0.15), 3.4), new THREE.MeshLambertMaterial({ color: o.door || 0x4a3a2a })); door.position.set(0, base + 1.7, 0.12); g.add(door);
+  if (o.arches) for (let i = 0; i < o.arches; i++) { const x = -W / 2 + W * (i + 0.5) / o.arches; if (Math.abs(x) < 1.6 && o.arches % 2) continue; const w = new THREE.Mesh(new THREE.PlaneGeometry(1.6, H * 0.45), new THREE.MeshLambertMaterial({ color: 0x2c3440 })); w.position.set(x, base + 1 + H * 0.225, 0.1); g.add(w); const ar = new THREE.Mesh(new THREE.CircleGeometry(0.8, 14, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0x2c3440 })); ar.position.set(x, base + 1 + H * 0.45, 0.1); g.add(ar); }
+  addSolid({ f: (() => { const P = (a, d) => [e.px + (-e.nz) * a + e.nx * d, e.pz + e.nx * a + e.nz * d]; const c = [P(-W / 2, 0), P(W / 2, 0), P(W / 2, D2 + 1.5), P(-W / 2, D2 + 1.5)]; let r = c.flat(); if (ringArea(r) < 0) r = reverseRing(r); return r; })(), top: base, mh: 0, name: 'steps', kind: 9 });
+  return g;
+}
+function buildLandmarkFronts() { // signature fronts of the big central-campus buildings, from photos
+  const F = [
+    ['Angell Hall', -1, 0, { n: 8, h: 15, w: 34, r: 0.75, col: 0xe1d8c5, text: 'ANGELL HALL', depth: 3.4, arches: 0 }], // eight giant Doric columns on State Street
+    ['Hill Auditorium', 0, 1, { n: 4, h: 12, w: 16, r: 0.55, col: 0xe2d6bf, text: 'HILL AUDITORIUM', depth: 2.2, arches: 3 }], // limestone screen of columns, three tall arched windows
+    ['University of Michigan Museum of Art', -1, 0, { n: 4, h: 10, w: 13, r: 0.45, col: 0xe6ded0, text: 'ALUMNI MEMORIAL HALL', depth: 2.4 }],
+    ['William L. Clements Library', 0, -1, { n: 4, h: 8, w: 14, r: 0.42, col: 0xe8e0cf, text: 'WILLIAM L. CLEMENTS LIBRARY', depth: 2.6, arches: 3 }], // three-arched loggia
+    ['Michigan Union', 1, 0, { n: 2, h: 7, w: 10, r: 0.5, col: 0xd9cfba, text: 'MICHIGAN UNION', depth: 1.6, arches: 3 }],
+    ['Rackham School of Graduate Studies', 0, 1, { n: 6, h: 9, w: 18, r: 0.45, col: 0xe0d8c6, text: 'HORACE H. RACKHAM', depth: 2, door: 0x6a5232 }],
+    ['Hatcher Graduate Library', 0, -1, { n: 6, h: 11, w: 22, r: 0.55, col: 0xdcd2bd, text: 'HATCHER GRADUATE LIBRARY', depth: 2.4 }],
+    ['Michigan League', 0, 1, { n: 2, h: 6, w: 9, r: 0.4, col: 0xd9cfba, text: 'MICHIGAN LEAGUE', depth: 1.4, arches: 3 }],
+  ];
+  const done = [];
+  for (const [name, dx, dz, o] of F) { try { const e = frontEdge(name, dx, dz, 12); if (!e) continue; portico(e, o); done.push(name); } catch (err) { console.warn(name, err); } }
+  console.log('landmark fronts', done.length, done.join(', '));
+}
 function buildFeatured() {
+  try { buildLandmarkFronts(); } catch (e) { console.warn(e); }
   try { buildRoss(); } catch (e) { console.warn(e); }
   try { buildCharleys(); } catch (e) { console.warn(e); }
   try { buildStateTheatreInside(); } catch (e) { console.warn(e); }
@@ -3253,7 +3289,7 @@ function frame() {
     if (clocks.length && Math.floor(t) % 30 === 0) clocks.forEach(drawClock);
     // interactions
     nearAct = null; let hint = '';
-    for (const it of interactables) if (Math.hypot(me.pos.x - it.x, me.pos.z - it.z) < it.r && (it.anyY ? me.pos.y > 0.8 : Math.abs(me.pos.y - stadiumH(it.x, it.z)) < 3)) nearAct = it;
+    { let bd = 1e9; for (const it of interactables) { const d = Math.hypot(me.pos.x - it.x, me.pos.z - it.z); if (d < it.r && (it.anyY ? me.pos.y > 0.8 : Math.abs(me.pos.y - stadiumH(it.x, it.z)) < 3) && (it.anyY ? 1e6 : d) < bd) { bd = it.anyY ? 1e6 : d; nearAct = it; } } }
     const bikeNear = !me.onBike && me.bikeOut && me.bike.position.distanceTo(me.pos) < 3;
     if (me.onBike) hint = (TOUCH ? '<kbd>Bike</kbd>' : '<kbd>E</kbd>') + 'Get off';
     else if (bikeNear) hint = (TOUCH ? '<kbd>Bike</kbd>' : '<kbd>E</kbd>') + 'Ride';
