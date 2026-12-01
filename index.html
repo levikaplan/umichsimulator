@@ -61,7 +61,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #fader{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:50}#fader.on{opacity:1}
 #cash{position:absolute;right:calc(14px + var(--sr));top:calc(312px + var(--st));font:600 13px "Work Sans",sans-serif;background:rgba(0,39,76,.75);color:var(--maize);padding:4px 10px;border-radius:12px}
 @media (max-width:640px), (max-height:500px){#cash{top:calc(226px + var(--st))}}
-#buzz{position:absolute;right:calc(14px + var(--sr));top:calc(342px + var(--st));font:600 13px "Work Sans",sans-serif;background:rgba(0,39,76,.75);color:#fff;padding:4px 10px;border-radius:12px}
+#buzz{position:absolute;right:calc(14px + var(--sr));top:calc(342px + var(--st));font:600 13px "Work Sans",sans-serif;background:rgba(0,39,76,.8);color:#fff;padding:5px 5px 5px 12px;border-radius:16px;display:flex;align-items:center;gap:8px;pointer-events:auto}
+#buzzWater{border:0;cursor:pointer;background:#4aa8ff;color:#fff;font:700 13px "Work Sans",sans-serif;padding:6px 10px;border-radius:12px}#buzzWater:hover{background:#2f8ef0}
 @media (max-width:640px), (max-height:500px){#buzz{top:calc(256px + var(--st))}}
 #custom{left:calc(16px + var(--sl));top:calc(16px + var(--st));bottom:calc(16px + var(--sb));width:min(330px,calc(100vw - 32px));overflow:auto}
 #custom h2,#pause h2,.panel h2{margin:0 0 12px;font-family:Oswald,Impact,sans-serif;text-transform:uppercase;font-size:22px;color:var(--maize);letter-spacing:.05em}
@@ -137,6 +138,18 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 #maphover{position:absolute;z-index:3;pointer-events:none;background:var(--maize);color:var(--navy);font:600 13px "Work Sans",sans-serif;padding:5px 10px;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.3);white-space:nowrap;transform:translate(14px,-130%)}
 #leaveBtn{position:absolute;left:50%;top:calc(14px + var(--st));transform:translateX(-50%);pointer-events:auto;border:0;cursor:pointer;background:var(--maize);color:var(--navy);font:600 14px Oswald,Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:10px 18px;border-radius:24px;box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:5}
 #leaveBtn:hover{background:#ffd83d}
+#roomActs{position:absolute;left:50%;top:calc(66px + var(--st));transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto;z-index:5}
+#roomActs button{border:2px solid var(--maize);cursor:pointer;background:var(--navy);color:#fff;font:600 15px Oswald,Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;border-radius:24px;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap}
+#roomActs button:hover{background:#0b3c6e}
+#shootUI{position:absolute;left:50%;bottom:calc(110px + var(--sb));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));background:rgba(0,26,52,.9);border-top:4px solid var(--maize);border-radius:8px;padding:12px 14px;pointer-events:auto;color:#fff;z-index:6}
+#shTitle{font:700 16px Oswald,Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--maize);margin-bottom:8px}
+.shRow{display:flex;align-items:center;gap:10px;margin:6px 0}.shRow span{width:48px;font-size:12px;opacity:.8}
+.shBar{position:relative;flex:1;height:18px;background:rgba(255,255,255,.14);border-radius:9px;overflow:hidden}
+.shBar i{position:absolute;top:0;bottom:0;background:#3fbf6a}.shBar b{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 6px #fff}
+.shBtns{display:flex;gap:8px;margin-top:10px}.shBtns button{border:0;cursor:pointer;border-radius:6px;font:600 15px Oswald,Impact,sans-serif;padding:10px 12px;background:rgba(255,255,255,.15);color:#fff}
+#shGo{flex:1;background:var(--maize)!important;color:var(--navy)!important;text-transform:uppercase;letter-spacing:.06em}
+.shTip{font-size:11px;opacity:.7;margin-top:8px;text-align:center}
+@media (max-width:640px){#roomActs{top:auto;bottom:calc(220px + var(--sb));flex-direction:column}#roomActs button{font-size:13px;padding:8px 12px}#shootUI{bottom:calc(150px + var(--sb))}}
 @media (max-width:640px){#leaveBtn{top:auto;bottom:calc(170px + var(--sb));font-size:13px;padding:9px 14px}}
 #maplist{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st));width:240px;max-height:calc(100% - 24px - var(--st) - var(--sb));overflow:auto;padding:14px}
 #maplist .btn{font-size:14px;padding:8px 12px;width:100%;margin-bottom:6px}
@@ -196,10 +209,16 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
   <div id="clock"></div>
   <div id="mwrap"><div id="mission"></div><button id="todoBtn" title="Everything you can do (L)">★ Things to do<small>Places, parties, games, missions · press L</small></button></div>
   <div id="cash" title="Cash">$60</div>
-  <div id="buzz" class="hide"></div>
+  <div id="buzz" class="hide"><span id="buzzLvl"></span><button id="buzzWater">💧 Drink water</button></div>
   <canvas id="mini" width="300" height="300"></canvas>
   <button id="pbtn" title="Menu">☰</button>
   <button id="leaveBtn" class="hide">⟵ Leave</button>
+  <div id="roomActs"></div>
+  <div id="shootUI" class="hide"><div id="shTitle"></div>
+    <div class="shRow"><span>Aim</span><div class="shBar"><i id="shAimZ"></i><b id="shAimM"></b></div></div>
+    <div class="shRow"><span>Power</span><div class="shBar"><i id="shPowZ"></i><b id="shPowM"></b></div></div>
+    <div class="shBtns"><button id="shL">◀</button><button id="shGo">Shoot (E / Space)</button><button id="shR">▶</button><button id="shQuit">Done (Q)</button></div>
+    <div class="shTip">A/D or ◀ ▶ to aim at the hoop · shoot when the power is in the green</div></div>
   <div id="dash" class="hide"></div>
   <div id="toast"></div>
   <div id="hint"></div>
@@ -297,6 +316,6 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
   <div id="maphover" class="hide"></div>
 </div>
 
-<script type="module" src="game.js?v=28"></script>
+<script type="module" src="game.js?v=29"></script>
 </body>
 </html>
