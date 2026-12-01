@@ -2734,6 +2734,8 @@ function buildFeatured() {
   try { buildStadiumM(); } catch (e) { console.warn(e); }
   try { buildRoss(); } catch (e) { console.warn(e); }
   try { buildCharleys(); } catch (e) { console.warn(e); }
+  try { buildReadingRoom(); } catch (e) { console.warn(e); }
+  try { buildZingInside(); } catch (e) { console.warn(e); }
   try { buildStateTheatreInside(); } catch (e) { console.warn(e); }
   for (const [re, fn] of FEATURED) for (const n in BIZ_AT) if (re.test(n)) { try { fn(BIZ_AT[n]); } catch (e) { console.warn(e); } }
   buildRicks();
@@ -2921,7 +2923,59 @@ function exitRoom() {
 function updateRooms(dt, t) {
   const r = ROOMS.cur; if (!r) return;
   if (r.tick) r.tick(dt, t);
-  for (const p of r.people) if (!p.still) animatePerson(p.mesh, 0, dt, p.mode === 'celebrate' && Math.sin(t * 1.3 + p.ph) > 0.6 ? 'celebrate' : 'walk');
+  for (const p of r.people) if (!p.still) animatePerson(p.mesh, 0, dt, p.mode === 'celebrate' && Math.sin(t * 1.3 + p.ph) > 0.6 ? 'celebrate' : p.mode === 'sled' ? 'sled' : 'walk');
+}
+function buildReadingRoom() { // Hatcher's Reading Room: long oak tables with green lamps, tall arched windows, shelves, a hushed barrel-vaulted hall
+  const at = FRONTS['Hatcher Graduate Library']; if (!at) return;
+  const W = 40, L = 16, H = 9;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#d8cdb6'; c.fillRect(0, 0, w, h); c.fillStyle = '#5a3a22'; c.fillRect(0, h * 0.62, w, h * 0.38); for (let x = 0; x < w; x += 8) { c.fillStyle = ['#7a2a22', '#2a4a6a', '#3a5a2a', '#8a6a2a', '#5a2a4a'][Math.floor(Math.random() * 5)]; c.fillRect(x + 1, h * 0.65 + (x % 3), 6, h * 0.14); c.fillRect(x + 1, h * 0.82 + (x % 2), 6, h * 0.14); } });
+  const r = roomShell('Hatcher Reading Room', 3600, -3200, W, L, H, wt, 0x6a4a2e, 0xe6dcc6);
+  r.name = 'the Hatcher Reading Room'; r.at = at; r.hemi = 0.75; r.amb = 0.02; r.spawn = [0, L / 2 - 2, Math.PI]; r.hello = 'The Reading Room. Silent study only. Find a seat at one of the long tables.'; r.bye = 'Back out onto the Diag.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  // vaulted ceiling ribs and tall arched windows on the long walls
+  for (let x = -W / 2 + 4; x < W / 2; x += 6) { const rib = new THREE.Mesh(new THREE.TorusGeometry(L / 2, 0.15, 6, 24, Math.PI), lam(0xcfc3a8)); rib.rotation.y = Math.PI / 2; rib.position.set(x, H - 3, 0); rib.scale.set(1, 0.4, 1); g.add(rib);
+    for (const sd of [-1, 1]) { const win = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.6), new THREE.MeshBasicMaterial({ color: 0xcfe0f0, toneMapped: false })); win.position.set(x, H - 3.2, sd * (L / 2 - 0.05)); win.rotation.y = sd > 0 ? Math.PI : 0; g.add(win); const arch = new THREE.Mesh(new THREE.CircleGeometry(1.1, 16, 0, Math.PI), win.material); arch.position.set(x, H - 1.4, sd * (L / 2 - 0.05)); arch.rotation.y = win.rotation.y; g.add(arch); } }
+  const seats = [];
+  for (let i = 0; i < 4; i++) { const x = -W / 2 + 6 + i * 9.5;
+    for (const z of [-3, 2.5]) {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(7, 0.08, 1.4), lam(0x6b4423)); t.position.set(x, 0.78, z); g.add(t);
+      for (const lx of [-2.6, 2.6]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.78, 1.2), lam(0x4a2c16)); leg.position.set(x + lx, 0.39, z); g.add(leg); }
+      boxSolid(r, x - 3.5, z - 0.7, x + 3.5, z + 0.7, 0.82);
+      for (const lx of [-2, 0, 2]) { const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 0.18, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x1f6b3a, side: THREE.DoubleSide })); lamp.position.set(x + lx, 1.12, z); g.add(lamp); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), glowMat(0xfff0c0)); bulb.position.set(x + lx, 1.05, z); g.add(bulb); const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 4), lam(0xb8962e)); stem.position.set(x + lx, 0.95, z); g.add(stem); }
+      for (const sd of [-1, 1]) for (const lx of [-2.4, -0.8, 0.8, 2.4]) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), lam(0x5a3a1e)); ch.position.set(x + lx, 0.46, z + sd * 1.05); g.add(ch); seats.push([x + lx, z + sd * 1.05, sd]); }
+    } }
+  // students studying (seated, heads down), a librarian at the desk
+  const N = quality === 'high' ? 22 : 12;
+  for (let i = 0; i < N; i++) { const [x, z, sd] = seats[Math.floor(hash(i * 7 + 1) * seats.length)]; const p = makePerson(randomLook(7100 + i)); p.position.set(x, 0.32, z); p.rotation.y = sd > 0 ? Math.PI : 0; g.add(p); r.people.push({ mesh: p, mode: 'sled', ph: Math.random() * 6 }); }
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(4, 1.1, 1), lam(0x4a2c16)); desk.position.set(W / 2 - 3, 0.55, 0); desk.rotation.y = Math.PI / 2; g.add(desk); boxSolid(r, W / 2 - 3.5, -2, W / 2 - 2.5, 2, 1.1);
+  const lib = makePerson(randomLook(7300)); lib.position.set(W / 2 - 1.8, 0, 0); lib.rotation.y = -Math.PI / 2; g.add(lib);
+  const quiet = textPanel(3, 0.6, 'QUIET PLEASE', '#4a2c16', '#e6dcc6', '600 40px Georgia, serif'); quiet.position.set(W / 2 - 0.06, 3, 0); quiet.rotation.y = -Math.PI / 2; g.add(quiet);
+  for (const [x, z] of [[-12, 0], [0, 0], [12, 0]]) { const l = new THREE.PointLight(0xfff0d0, 12, 22, 1.5); l.position.set(x, H - 2, z); g.add(l); }
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Leave the Reading Room', act: exitRoom });
+  interactables.push({ x: r.x + seats[1][0], z: r.z + seats[1][1] + 0.9, r: 2.6, label: 'Sit down and study', act: () => { fade(() => { toast(['Two hours later: problem set done. Your EECS 281 project still compiles. Barely.', 'You read 80 pages for Econ 101 and remember about 12 of them.', 'Three hours in the Reading Room. You are now 40% smarter (citation needed).'][Math.floor(Math.random() * 3)], 5); }); act('study'); missionEvent('study'); } });
+  interactables.push({ x: r.x + W / 2 - 4, z: r.z, r: 2.4, label: 'Ask the librarian', act: () => toast('Librarian: "' + ['The Hatcher and Shapiro libraries are connected by a bridge, you know."', 'Please keep your voice down. Finals are coming."', 'Michigan’s library holds millions of volumes. Start with the ones on your syllabus."'][Math.floor(Math.random() * 3)], 4.5) });
+  interactables.push({ x: at.px + at.nx * 4.6, z: at.pz + at.nz * 4.6, r: 2.8, label: 'Go into Hatcher Library (Reading Room)', act: () => enterRoom(r) });
+}
+function buildZingInside() { // Zingerman's Deli: chalkboard menus, bread racks, the cheese case and a line at the counter
+  const a = Object.entries(BIZ_AT).find(([k]) => /^Zingerman's Deli$/.test(k)); if (!a) return; const at = a[1];
+  const W = 16, L = 12, H = 3.4;
+  const wt = canvasTex(256, 128, (c, w, h) => { for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 10; x < w; x += 20) { c.fillStyle = `rgb(${140 + Math.random() * 30},${70 + Math.random() * 20},${50 + Math.random() * 12})`; c.fillRect(x, y, 19, 7); } });
+  const r = roomShell("Zingerman's Deli", 3700, -3200, W, L, H, wt, 0x8a6a4a, 0xe8e0d0);
+  r.name = "Zingerman's Deli"; r.at = at; r.hemi = 0.7; r.amb = 0.06; r.spawn = [W / 2 - 2, L / 2 - 1.8, Math.PI * 1.15]; r.hello = "Zingerman's Deli: it smells like rye bread and pastrami. Get in line."; r.bye = 'Back out to Detroit Street.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(11, 1.1, 1), lam(0x6b4423)); counter.position.set(-1, 0.55, -L / 2 + 3); g.add(counter); boxSolid(r, -6.5, -L / 2 + 2.5, 4.5, -L / 2 + 3.5, 1.1);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(5, 0.6, 0.9), new THREE.MeshLambertMaterial({ color: 0xcfe6ee, transparent: true, opacity: 0.45 })); glass.position.set(-3, 1.4, -L / 2 + 3); g.add(glass);
+  for (let i = 0; i < 14; i++) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 10), lam([0xf2d46a, 0xf6efd8, 0xe8b04a, 0xd9c48a][i % 4])); ch.position.set(-5.2 + i * 0.32, 1.18, -L / 2 + 3); g.add(ch); }
+  const menu = (x, txt) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.6), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(340, 160, (c, w, h) => { c.fillStyle = '#1e2420'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a6a3a'; c.lineWidth = 8; c.strokeRect(0, 0, w, h); c.fillStyle = '#f4f1e6'; c.font = '600 22px Georgia, serif'; txt.split('|').forEach((l, i) => c.fillText(l, 16, 34 + i * 30)); }) })); m.position.set(x, 2.5, -L / 2 + 0.06); g.add(m); };
+  menu(-5, "#2 Zingerman's Reuben|#15 Pastrami on rye|#42 Turkey & swiss|#73 Tarzan's Revenge"); menu(-1, 'Corned beef|Chopped liver|Matzo ball soup|Potato salad'); menu(3, 'Rye, pumpernickel|Challah, sourdough|Black & whites|Brownies');
+  for (let i = 0; i < 4; i++) { const rack = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 2.4), lam(0x4a2c16)); rack.position.set(W / 2 - 0.5, 0.8 + i * 0.5, -2); g.add(rack); for (let k = 0; k < 5; k++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), lam(0xb07a3a)); lf.scale.set(1, 0.6, 1.6); lf.position.set(W / 2 - 0.5, 0.92 + i * 0.5, -3 + k * 0.5); g.add(lf); } }
+  for (let i = 0; i < 3; i++) { const s = makePerson({ ...randomLook(8000 + i), coat: 0x2a3a2a, hat: 'none' }); s.position.set(-4 + i * 3, 0, -L / 2 + 2); g.add(s); }
+  for (let i = 0; i < 7; i++) { const p = makePerson(randomLook(8100 + i)); p.position.set(-4 + i * 1.1, 0, -L / 2 + 4.3 + (i % 2) * 0.2); p.rotation.y = Math.PI; g.add(p); r.people.push({ mesh: p, mode: 'walk', ph: Math.random() * 6 }); }
+  for (const [x, z] of [[-4, 0], [4, 0]]) { const l = new THREE.PointLight(0xffe2b8, 9, 14, 1.6); l.position.set(x, 3, z); g.add(l); }
+  interactables.push({ x: r.x + W / 2 - 2, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x + 3.5, z: r.z - L / 2 + 4.2, r: 2.4, label: 'Order a #2 Reuben ($19)', act: () => { if (cash < 19) return toast('Not enough cash. Try a delivery shift at Pizza House first.', 4); setCash(cash - 19); toast('The #2 Reuben: corned beef, swiss, sauerkraut and Russian dressing on grilled rye. Enormous. Worth it.', 5); act('zing_reuben'); missionEvent('reuben'); } });
+  interactables.push({ x: r.x - 3, z: r.z - L / 2 + 4.2, r: 2.2, label: 'Try a free sample', act: () => toast(['A sample of aged cheddar. You want the whole wheel.', 'A bite of fresh rye bread, still warm.', 'A taste of the brownie. Dangerous.'][Math.floor(Math.random() * 3)], 4) });
+  interactables.push({ x: at.px + at.nx * 1.6 + at.nz * 1.8, z: at.pz + at.nz * 1.6 - at.nx * 1.8, r: 2.2, label: "Go into Zingerman's Deli", act: () => enterRoom(r) });
 }
 function buildCharleys() {
   const a = Object.entries(BIZ_AT).find(([k]) => /^Good Time Charley/.test(k)); if (!a) return; const at = a[1];
@@ -3036,6 +3090,10 @@ const MISSIONS = [
   { id: 'deliver', title: 'Late-night delivery', steps: [
     { txt: 'Start a delivery at Pizza House and get it to a dorm', at: () => landmarks['Pizza House'], ev: 'delivery' },
   ], reward: 'Tips earned. Spend them at Rick’s or Charley’s.' },
+  { id: 'study', title: 'Midterm season', steps: [
+    { txt: 'Study in the Hatcher Reading Room', at: () => FRONTS['Hatcher Graduate Library'] && { x: FRONTS['Hatcher Graduate Library'].px + FRONTS['Hatcher Graduate Library'].nx * 5, z: FRONTS['Hatcher Graduate Library'].pz + FRONTS['Hatcher Graduate Library'].nz * 5 }, ev: 'study' },
+    { txt: "Reward yourself with a Reuben at Zingerman's Deli", at: () => landmarks["Zingerman's Deli"], ev: 'reuben' },
+  ], reward: 'Studied hard, ate well. That is the Michigan way.' },
   { id: 'meet', title: 'Make some friends', steps: [
     { txt: 'Talk to 3 students around campus', n: 3, ev: 'talk' },
   ], reward: 'Three new friends. Your group chat is about to get busy.' },
@@ -3763,7 +3821,7 @@ async function boot() {
     await step(1, '');
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
