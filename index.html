@@ -54,9 +54,15 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:non
 #rockCv{width:100%;aspect-ratio:1;border-radius:6px;background:#222;touch-action:none;cursor:crosshair;display:block;margin-bottom:10px}
 #rpText{margin-top:10px}
 #choice{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px))}
+#luca{left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:#fff}
+#lucaNames{display:grid;grid-template-columns:1fr 1fr;gap:6px}#lucaNames input{font:15px "Work Sans",sans-serif;padding:8px 10px;border-radius:4px;border:1px solid rgba(255,203,5,.5);background:rgba(255,255,255,.95);color:#00274c}#lucaNames input:last-child{grid-column:span 2}
+#lucaMsg{min-height:20px;color:var(--maize);font-weight:600;margin:8px 0}
+#luca .menu{max-width:none;gap:7px}#luca .btn{font-size:14px;padding:10px 14px;text-transform:none;letter-spacing:.02em}
 #fader{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:50}#fader.on{opacity:1}
 #cash{position:absolute;right:calc(14px + var(--sr));top:calc(312px + var(--st));font:600 13px "Work Sans",sans-serif;background:rgba(0,39,76,.75);color:var(--maize);padding:4px 10px;border-radius:12px}
 @media (max-width:640px), (max-height:500px){#cash{top:calc(226px + var(--st))}}
+#buzz{position:absolute;right:calc(14px + var(--sr));top:calc(342px + var(--st));font:600 13px "Work Sans",sans-serif;background:rgba(0,39,76,.75);color:#fff;padding:4px 10px;border-radius:12px}
+@media (max-width:640px), (max-height:500px){#buzz{top:calc(256px + var(--st))}}
 #custom{left:calc(16px + var(--sl));top:calc(16px + var(--st));bottom:calc(16px + var(--sb));width:min(330px,calc(100vw - 32px));overflow:auto}
 #custom h2,#pause h2,.panel h2{margin:0 0 12px;font-family:Oswald,Impact,sans-serif;text-transform:uppercase;font-size:22px;color:var(--maize);letter-spacing:.05em}
 .lab{font-size:11px;text-transform:uppercase;letter-spacing:.14em;opacity:.75;margin:14px 0 7px}
@@ -77,7 +83,10 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
 #mwrap{position:absolute;left:calc(16px + var(--sl));top:calc(78px + var(--st));max-width:215px;pointer-events:none}
-#todoBtn{pointer-events:auto;margin-top:6px;border:0;cursor:pointer;background:var(--maize);color:var(--navy);font:600 12px Oswald,Impact,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+#todoBtn{pointer-events:auto;display:block;width:100%;min-width:215px;margin-top:8px;border:2px solid #fff;cursor:pointer;background:var(--maize);color:var(--navy);font:700 18px Oswald,Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:12px 16px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);animation:todoPulse 2.2s ease-in-out infinite;text-align:left}
+#todoBtn small{display:block;font:500 11px "Work Sans",sans-serif;letter-spacing:0;text-transform:none;opacity:.8;margin-top:2px}
+@keyframes todoPulse{0%,100%{box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 0 rgba(255,203,5,.7)}50%{box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 0 9px rgba(255,203,5,0)}}
+@media (max-width:640px){#todoBtn{min-width:0;font-size:15px;padding:10px 12px}#todoBtn small{display:none}}
 #todoBtn:hover{background:#ffd83d}
 #mission{background:rgba(0,39,76,.82);border-left:4px solid var(--maize);padding:8px 12px;border-radius:4px;color:#fff;font-size:13px;line-height:1.35;pointer-events:none}
 #mission i{display:block;font-style:normal;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--maize);font-weight:600}
@@ -185,8 +194,9 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
 <div id="hud" class="hide">
   <div id="loc"><div class="a" id="locA">The Diag</div><div class="b" id="locB">Central Campus</div></div>
   <div id="clock"></div>
-  <div id="mwrap"><div id="mission"></div><button id="todoBtn" title="Everything you can do (L)">★ Things to do</button></div>
+  <div id="mwrap"><div id="mission"></div><button id="todoBtn" title="Everything you can do (L)">★ Things to do<small>Places, parties, games, missions · press L</small></button></div>
   <div id="cash" title="Cash">$60</div>
+  <div id="buzz" class="hide"></div>
   <canvas id="mini" width="300" height="300"></canvas>
   <button id="pbtn" title="Menu">☰</button>
   <button id="leaveBtn" class="hide">⟵ Leave</button>
@@ -238,6 +248,10 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
 </div>
 <div id="choice" class="panel hide"><h2 id="choiceT"></h2><p id="choiceB" style="margin:0 0 14px;line-height:1.45"></p>
   <div class="menu"><button class="btn" id="chLine">Get in line (free, about 30 s)</button><button class="btn primary" id="chSkip">Skip the line ($20)</button><button class="btn" id="chNo">Never mind</button></div></div>
+<div id="luca" class="panel hide"><h2>Pike · The door</h2><p id="lucaB" style="margin:0 0 10px;line-height:1.45"></p>
+  <div id="lucaNames"><input placeholder="Brother 1" maxlength="30"><input placeholder="Brother 2" maxlength="30"><input placeholder="Brother 3" maxlength="30"><input placeholder="Brother 4" maxlength="30"><input placeholder="Brother 5" maxlength="30"></div>
+  <p id="lucaMsg"></p>
+  <div class="menu"><button class="btn primary" id="lucaGo">Name the 5 brothers</button><div id="lucaBluffs" class="menu"></div><button class="btn" id="lucaNo">Walk away</button></div></div>
 <div id="fader"></div>
 <div id="pause" class="panel hide">
   <h2>Paused</h2>
@@ -283,6 +297,6 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
   <div id="maphover" class="hide"></div>
 </div>
 
-<script type="module" src="game.js?v=27"></script>
+<script type="module" src="game.js?v=28"></script>
 </body>
 </html>
