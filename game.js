@@ -2736,6 +2736,8 @@ function buildFeatured() {
   try { buildCharleys(); } catch (e) { console.warn(e); }
   try { buildReadingRoom(); } catch (e) { console.warn(e); }
   try { buildZingInside(); } catch (e) { console.warn(e); }
+  try { buildUnionInside(); } catch (e) { console.warn(e); }
+  try { buildBlimpy(); } catch (e) { console.warn(e); }
   try { buildStateTheatreInside(); } catch (e) { console.warn(e); }
   for (const [re, fn] of FEATURED) for (const n in BIZ_AT) if (re.test(n)) { try { fn(BIZ_AT[n]); } catch (e) { console.warn(e); } }
   buildRicks();
@@ -2977,6 +2979,59 @@ function buildZingInside() { // Zingerman's Deli: chalkboard menus, bread racks,
   interactables.push({ x: r.x - 3, z: r.z - L / 2 + 4.2, r: 2.2, label: 'Try a free sample', act: () => toast(['A sample of aged cheddar. You want the whole wheel.', 'A bite of fresh rye bread, still warm.', 'A taste of the brownie. Dangerous.'][Math.floor(Math.random() * 3)], 4) });
   interactables.push({ x: at.px + at.nx * 1.6 + at.nz * 1.8, z: at.pz + at.nz * 1.6 - at.nx * 1.8, r: 2.2, label: "Go into Zingerman's Deli", act: () => enterRoom(r) });
 }
+function buildUnionInside() { // the Michigan Union: a wood-panelled lobby, the food court and a study lounge with big windows
+  const at = FRONTS['Michigan Union']; if (!at) return;
+  const W = 30, L = 22, H = 7;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#e4dccb'; c.fillRect(0, 0, w, h); c.fillStyle = '#6b4a2e'; c.fillRect(0, h * 0.55, w, h * 0.45); for (let x = 0; x < w; x += 32) { c.fillStyle = '#5a3c24'; c.fillRect(x, h * 0.55, 3, h * 0.45); } c.fillStyle = '#8a6a44'; c.fillRect(0, h * 0.55, w, 4); });
+  const r = roomShell('Michigan Union', 3800, -3200, W, L, H, wt, 0x9a7a5a, 0xf0ead8);
+  r.name = 'the Michigan Union'; r.at = at; r.hemi = 0.8; r.amb = 0.08; r.spawn = [0, L / 2 - 2, Math.PI]; r.hello = 'The Michigan Union: food court to the left, study lounge to the right.'; r.bye = 'Back out onto State Street.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  // big arched windows on the back wall
+  for (let x = -10; x <= 10; x += 5) { const w = new THREE.Mesh(new THREE.PlaneGeometry(3, 4), new THREE.MeshBasicMaterial({ color: 0xd8e6f2, toneMapped: false })); w.position.set(x, 3.6, -L / 2 + 0.05); g.add(w); const a = new THREE.Mesh(new THREE.CircleGeometry(1.5, 16, 0, Math.PI), w.material); a.position.set(x, 5.6, -L / 2 + 0.05); g.add(a); }
+  // a maize M inlaid in the lobby floor
+  const fm = blockM(2.4, 0.02, MAIZE, null); fm.rotation.x = -Math.PI / 2; fm.position.set(0, 0.08, 3); g.add(fm);
+  // food court counters on the left
+  const stalls = [['UNION MARKET', 0x2e6b3a], ['PIZZA', 0xb8432a], ['NOODLES', 0x8a5a1a], ['COFFEE', 0x4a2c16]];
+  stalls.forEach(([t, c], i) => { const z = -8 + i * 4.5; const cn = new THREE.Mesh(new THREE.BoxGeometry(1, 1.1, 3.4), lam(0xd8d0c0)); cn.position.set(-W / 2 + 2, 0.55, z); g.add(cn); boxSolid(r, -W / 2 + 1.5, z - 1.7, -W / 2 + 2.5, z + 1.7, 1.1);
+    const sg = textPanel(3.2, 0.6, t, '#' + new THREE.Color(c).getHexString(), '#ffffff', '700 40px Oswald, Impact, sans-serif'); sg.position.set(-W / 2 + 0.06, 2.6, z); sg.rotation.y = Math.PI / 2; g.add(sg);
+    const st = makePerson({ ...randomLook(9000 + i), hat: 'none', coat: c }); st.position.set(-W / 2 + 1, 0, z); st.rotation.y = Math.PI / 2; g.add(st); });
+  // tables in the middle, lounge chairs by the windows on the right
+  const seats = [];
+  for (const [x, z] of [[-6, -6], [-6, 0], [-6, 6], [-1, -6], [-1, 0], [4, -6]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.05, 16), lam(0x5a3a1e)); t.position.set(x, 0.76, z); g.add(t); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.76, 6), lam(0x333333)); l.position.set(x, 0.38, z); g.add(l); boxSolid(r, x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.8); seats.push([x - 1, z], [x + 1, z]); }
+  for (let i = 0; i < 6; i++) { const x = W / 2 - 3, z = -8 + i * 3; const ch = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 1.1), lam(0x1d3a5a)); ch.position.set(x, 0.25, z); g.add(ch); const bk = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 1.1), lam(0x1d3a5a)); bk.position.set(x + 0.55, 0.6, z); g.add(bk); boxSolid(r, x - 0.6, z - 0.55, x + 0.7, z + 0.55, 0.5); }
+  const N = quality === 'high' ? 24 : 14;
+  for (let i = 0; i < N; i++) { const p = makePerson(randomLook(9100 + i)); if (i < seats.length) { const [x, z] = seats[i]; p.position.set(x, 0, z); p.rotation.y = x < -5 ? Math.PI / 2 : -Math.PI / 2; } else { p.position.set(-W / 2 + 4, 0, -9 + (i - seats.length) * 1.3); p.rotation.y = -Math.PI / 2; } g.add(p); r.people.push({ mesh: p, mode: 'walk', ph: Math.random() * 6 }); }
+  const plaque = textPanel(3.4, 1.4, 'JFK · PEACE CORPS · 1960', '#7a5a2a', '#f2e6c4', '600 30px Georgia, serif'); plaque.position.set(W / 2 - 0.06, 2.2, 7); plaque.rotation.y = -Math.PI / 2; g.add(plaque);
+  for (const [x, z] of [[-8, 0], [0, 0], [8, 0]]) { const l = new THREE.PointLight(0xfff0d8, 12, 22, 1.5); l.position.set(x, H - 1, z); g.add(l); }
+  interactables.push({ x: r.x, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x - W / 2 + 3.5, z: r.z - 8, r: 2.6, label: 'Grab food at the Union ($9)', act: () => { if (cash < 9) return toast('Not enough cash.', 3); setCash(cash - 9); toast(['A chicken bowl from the Union Market. Fuel for the afternoon.', 'A slice and a pop between classes.', 'Pad see ew from the noodle counter. Solid.'][Math.floor(Math.random() * 3)], 4); act('union_food'); missionEvent('union'); } });
+  interactables.push({ x: r.x - W / 2 + 3.5, z: r.z + 5.5, r: 2.4, label: 'Get a coffee ($4)', act: () => { if (cash < 4) return toast('Not enough cash.', 3); setCash(cash - 4); toast('A large coffee. You can now survive your 2 PM lecture.', 3.5); } });
+  interactables.push({ x: r.x + W / 2 - 2, z: r.z + 7, r: 2.4, label: 'Read the plaque', act: () => toast('At 2 AM on October 14, 1960, John F. Kennedy spoke on the Union steps and challenged students to serve abroad. The Peace Corps began a few months later.', 7) });
+  interactables.push({ x: r.x + W / 2 - 4, z: r.z - 2, r: 2.6, label: 'Nap in a lounge chair', act: () => fade(() => toast('You wake up 40 minutes later. Nobody noticed. Probably.', 4)) });
+  interactables.push({ x: at.px + at.nx * 4.4, z: at.pz + at.nz * 4.4, r: 2.6, label: 'Go into the Michigan Union', act: () => enterRoom(r) });
+}
+function buildBlimpy() { // Krazy Jim's Blimpy Burger: a tiny grill counter where you order your sliders the house way
+  const a = Object.entries(BIZ_AT).find(([k]) => /Blimpy Burger/.test(k)); if (!a) return; const at = a[1];
+  const W = 14, L = 10, H = 3.2;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#efe4c8'; c.fillRect(0, 0, w, h); c.fillStyle = '#b8241c'; c.fillRect(0, h * 0.6, w, h * 0.4); for (let i = 0; i < 30; i++) { c.fillStyle = ['#2a4a8a', '#e8b030', '#2e6b3a'][i % 3]; c.fillRect(Math.random() * w, Math.random() * h * 0.5, 14, 10); } });
+  const r = roomShell('Blimpy Burger', 3900, -3200, W, L, H, wt, 0x3a3a3a, 0xe8e0d0);
+  r.name = "Krazy Jim's Blimpy Burger"; r.at = at; r.hemi = 0.7; r.amb = 0.08; r.spawn = [W / 2 - 2, L / 2 - 1.6, Math.PI * 1.1]; r.hello = "Blimpy Burger: cheaper than food. Know your order before you reach the grill."; r.bye = 'Back outside, full and happy.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const grill = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 1.2), lam(0x8a8a8a)); grill.position.set(-1, 0.5, -L / 2 + 1.6); g.add(grill); boxSolid(r, -5, -L / 2 + 1, 3, -L / 2 + 2.2, 1);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(8, 0.05, 1.2), lam(0x222222)); top.position.set(-1, 1.03, -L / 2 + 1.6); g.add(top);
+  for (let i = 0; i < 10; i++) { const pt = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 10), lam(0x5a2e16)); pt.position.set(-4.5 + i * 0.7, 1.08, -L / 2 + 1.6); g.add(pt); }
+  const steam = []; for (let i = 0; i < 6; i++) { const sm = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 })); g.add(sm); steam.push(sm); }
+  r.tick = (dt, t) => steam.forEach((sm, i) => { const k = (t * 0.4 + i / 6) % 1; sm.position.set(-4 + i * 1.3, 1.2 + k * 1.6, -L / 2 + 1.6); sm.material.opacity = 0.3 * (1 - k); });
+  const menu = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.4), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(500, 140, (c, w, h) => { c.fillStyle = '#1a1a1a'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffcb05'; c.font = '700 30px Oswald, Impact, sans-serif'; c.fillText('1. HOW MANY PATTIES?  2. BUN?', 16, 42); c.fillText('3. CHEESE?  4. GRILL TOPPINGS?', 16, 82); c.fillStyle = '#fff'; c.fillText('5. COLD TOPPINGS. NO DAWDLING!', 16, 122); }) })); menu.position.set(-1, 2.3, -L / 2 + 0.06); g.add(menu);
+  for (let i = 0; i < 2; i++) { const ck = makePerson({ ...randomLook(9500 + i), coat: 0xffffff, hat: 'none' }); ck.position.set(-3 + i * 3, 0, -L / 2 + 0.7); g.add(ck); }
+  for (let i = 0; i < 5; i++) { const p = makePerson(randomLook(9600 + i)); p.position.set(-4 + i * 1.2, 0, -L / 2 + 3); p.rotation.y = Math.PI; g.add(p); r.people.push({ mesh: p, mode: 'walk', ph: Math.random() * 6 }); }
+  for (const z of [1.5, 3.5]) { const t = new THREE.Mesh(new THREE.BoxGeometry(3, 0.06, 0.9), lam(0xb8241c)); t.position.set(W / 2 - 2.5, 0.76, z); g.add(t); boxSolid(r, W / 2 - 4, z - 0.45, W / 2 - 1, z + 0.45, 0.8); }
+  const l = new THREE.PointLight(0xfff0d8, 10, 16, 1.5); l.position.set(0, 2.8, 0); g.add(l);
+  interactables.push({ x: r.x + W / 2 - 2, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x + 2, z: r.z - L / 2 + 3, r: 2.4, label: 'Order a quad with everything ($14)', act: () => { if (cash < 14) return toast('Not enough cash for a quad. Delivery shifts at Pizza House pay tips.', 4); setCash(cash - 14); toast(['Cook: "How many?" You: "Quad, onion roll, swiss, grilled onions and mushrooms." Cook: "Respect."', 'You hesitated at the grill and got a look. The burger is still incredible.', 'Four smashed patties, fried egg on top. You will not need dinner.'][Math.floor(Math.random() * 3)], 5); act('blimpy'); missionEvent('blimpy'); } });
+  interactables.push({ x: at.px + at.nx * 1.6 - at.nz * 1.8, z: at.pz + at.nz * 1.6 + at.nx * 1.8, r: 2.2, label: 'Go into Blimpy Burger', act: () => enterRoom(r) });
+  landmarks['Blimpy Burger'] = { x: at.px + at.nx * 3, z: at.pz + at.nz * 3, biz: true };
+}
 function buildCharleys() {
   const a = Object.entries(BIZ_AT).find(([k]) => /^Good Time Charley/.test(k)); if (!a) return; const at = a[1];
   const W = 22, L = 16, H = 3.6;
@@ -3094,6 +3149,10 @@ const MISSIONS = [
     { txt: 'Study in the Hatcher Reading Room', at: () => FRONTS['Hatcher Graduate Library'] && { x: FRONTS['Hatcher Graduate Library'].px + FRONTS['Hatcher Graduate Library'].nx * 5, z: FRONTS['Hatcher Graduate Library'].pz + FRONTS['Hatcher Graduate Library'].nz * 5 }, ev: 'study' },
     { txt: "Reward yourself with a Reuben at Zingerman's Deli", at: () => landmarks["Zingerman's Deli"], ev: 'reuben' },
   ], reward: 'Studied hard, ate well. That is the Michigan way.' },
+  { id: 'cheap', title: 'Cheap eats tour', steps: [
+    { txt: 'Grab food inside the Michigan Union', at: () => FRONTS['Michigan Union'] && { x: FRONTS['Michigan Union'].px + FRONTS['Michigan Union'].nx * 5, z: FRONTS['Michigan Union'].pz + FRONTS['Michigan Union'].nz * 5 }, ev: 'union' },
+    { txt: 'Order a quad at Blimpy Burger', at: () => landmarks['Blimpy Burger'], ev: 'blimpy' },
+  ], reward: 'Union food and a Blimpy quad. You know where the real food is.' },
   { id: 'meet', title: 'Make some friends', steps: [
     { txt: 'Talk to 3 students around campus', n: 3, ev: 'talk' },
   ], reward: 'Three new friends. Your group chat is about to get busy.' },
