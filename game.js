@@ -1049,7 +1049,7 @@ function buildBuildings() {
     const area = Math.abs(ringArea(f));
     const inLawQuad = cx > -195 && cx < -15 && cz > 235 && cz < 400 && (kind === 2 || kind === 0);
     const ricksBldg = Math.abs(cx - 322) < 5 && Math.abs(cz - 275) < 5; // 611 Church St (Amer's upstairs, Rick's below): grey concrete + dark glass
-    const st = ricksBldg ? { wall: '#6b6e70', trim: '#8d9092', win: 'glass' } : styleFor(inLawQuad && !name ? 'Law Quad' : name, kind, h, area, yr, roofTag, bi);
+    const st = ricksBldg ? { wall: '#6b6e70', trim: '#8d9092', win: 'glass' } : gwStyle(cx, cz, area, bi) || styleFor(inLawQuad && !name ? 'Law Quad' : name, kind, h, area, yr, roofTag, bi);
     const wallC = col(st.wall);
     // pitched roof?
     let roofType = st.roof || 0; if (roofType === 4) roofType = 2;
@@ -2554,6 +2554,106 @@ function placeNPC(n, minD, maxD) {
   const q = pathPointNear(minD, maxD); if (!q) { n.mesh.visible = false; n.off = true; return; }
   n.off = false; n.pi = q.pi; n.si = q.si; n.dir = Math.random() < 0.5 ? 1 : -1; n.x = q.x; n.z = q.z; n.side = (Math.random() - 0.5) * 1.6; n.pause = 0;
 }
+
+// ---- Greenwood Avenue: the houses, the block party, the Supreme Chancellor and the chicken parm run to Rubin
+const GW_ROAD = [207, 819, 175, 821, 149, 822, 124, 823, 97, 825, 74, 826, 55, 827, 44, 829, 36, 836, 28, 842, 18, 851, 8, 858, -2, 867, -20, 882, -27, 888];
+const GW_PACK = [-71, 833, -48, 861, -27, 888, -10, 909, 13, 937];
+function gwDist(x, z, L = GW_ROAD) { let d = 1e9, bx = 0, bz = 0; for (let i = 0; i + 3 < L.length; i += 2) { const ax = L[i], az = L[i + 1], dx = L[i + 2] - ax, dz = L[i + 3] - az, l2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), qx = ax + dx * t, qz = az + dz * t, e = Math.hypot(x - qx, z - qz); if (e < d) { d = e; bx = qx; bz = qz; } } return { d, x: bx, z: bz }; }
+function gwHouse(cx, cz, area) { return area < 600 && (gwDist(cx, cz).d < 26 || (gwDist(cx, cz, GW_PACK).d < 20 && cx > -40 && cx < 20 && cz > 855 && cz < 905)); }
+// old wood-frame student houses, c. 1900-1915: painted clapboard with white trim, a couple of brick ones
+const GW_WALLS = ['#e9e5da', '#c9cdc6', '#8e9aa3', '#d8c79a', '#6f8090', '#b7a98c', '#a8b4a4', '#f1ede2', '#9a5a46', '#7d8b80', '#cfc0a2', '#5f6b75'];
+function gwStyle(cx, cz, area, bi) { if (!gwHouse(cx, cz, area)) return null; const r = hash(bi * 5 + 2);
+  return { wall: GW_WALLS[Math.floor(r * GW_WALLS.length)], trim: '#f6f4ee', roof: r < 0.7 ? 1 : 2, roofCol: ['#3f454c', '#4a4f55', '#55504a', '#2f3338'][Math.floor(hash(bi + 4) * 4)], win: 'house', steep: 1.25 }; }
+const GW = { built: false, crowd: [], parm: false, hand: null, rubinT: 0, chanCool: 0 };
+function buildGreenwood() {
+  if (!D || !D.B) return; const L = c => new THREE.MeshLambertMaterial({ color: c }); GW.built = true;
+  const g = new THREE.Group(); scene.add(g); GW.grp = g; const gy = (x, z) => stadiumH(x, z);
+  const wood = L(0xf4f2ec), deckM = L(0x8a7a6a), stepM = L(0x9b9b96);
+  GW.porches = [];
+  for (let bi = 0; bi < D.B.length; bi++) { const b = D.B[bi], f = b.slice(6), n = f.length / 2; if (n < 3) continue; const [cx, cz] = centroid(f), area = Math.abs(ringArea(f)); if (!gwHouse(cx, cz, area) || area < 40) continue;
+    const onPack = gwDist(cx, cz, GW_PACK).d < gwDist(cx, cz).d - 4, road = onPack ? GW_PACK : GW_ROAD;
+    // the porch goes on the wall that faces the street
+    let best = null; for (let k = 0; k < n; k++) { const ax = f[2 * k], az = f[2 * k + 1], bx = f[2 * ((k + 1) % n)], bz = f[2 * ((k + 1) % n) + 1], len = Math.hypot(bx - ax, bz - az); if (len < 3.5) continue;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2; let nx = (bz - az) / len, nz = -(bx - ax) / len; if ((mx - cx) * nx + (mz - cz) * nz < 0) { nx = -nx; nz = -nz; }
+      const q = gwDist(mx, mz, road), facing = ((q.x - mx) * nx + (q.z - mz) * nz) / Math.max(0.1, q.d); const sc = q.d - facing * 6; if (facing > 0.5 && (!best || sc < best.sc)) best = { sc, mx, mz, nx, nz, len, ux: (bx - ax) / len, uz: (bz - az) / len, bi }; }
+    if (!best) continue; GW.porches.push(best);
+    const W = Math.min(best.len * 0.85, 7.5), Dp = 2.3, px = best.mx + best.nx * Dp / 2, pz = best.mz + best.nz * Dp / 2, y0 = gy(px, pz), rot = Math.atan2(best.ux, best.uz) + Math.PI / 2;
+    const pg = new THREE.Group(); pg.position.set(px, y0, pz); pg.rotation.y = Math.atan2(best.nx, best.nz); g.add(pg);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(W, 0.18, Dp), deckM); deck.position.y = 0.6; pg.add(deck);
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(W, 0.55, Dp - 0.1), wood); skirt.position.y = 0.27; pg.add(skirt);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.14, Dp + 0.35), L(0x4a4f55)); roof.position.set(0, 3.25, 0.1); roof.rotation.x = 0.12; pg.add(roof);
+    const nP = W > 5 ? 4 : 3; for (let i = 0; i < nP; i++) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.6, 0.16), wood); post.position.set(-W / 2 + 0.15 + i * (W - 0.3) / (nP - 1), 1.95, Dp / 2 - 0.12); pg.add(post); }
+    for (const sd of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.9, 0.08, 0.08), wood); rail.position.set(sd * (W / 4 + 0.45), 1.5, Dp / 2 - 0.12); pg.add(rail); }
+    for (let i = 0; i < 3; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 0.32), stepM); st.position.set(0, 0.1 + i * 0.2, Dp / 2 + 0.85 - i * 0.3); pg.add(st); }
+    best.top = { x: best.mx + best.nx * 1.0, z: best.mz + best.nz * 1.0, y: y0 + 0.69, face: Math.atan2(best.nx, best.nz) };
+    best.yard = { x: best.mx + best.nx * 5, z: best.mz + best.nz * 5 };
+  }
+  // the block party: kegs, red cups, beer pong, speakers, a banner over the street
+  const kegM = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.8, roughness: 0.3 }), cupM = L(0xd0202a), tblM = L(0xeeeeee);
+  GW.porches.forEach((pc, i) => { if (i % 2) return; const kx = pc.yard.x + pc.ux * 2.2, kz = pc.yard.z + pc.uz * 2.2, ky = gy(kx, kz);
+    const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.62, 14), kegM); keg.position.set(kx, ky + 0.31, kz); g.add(keg);
+    const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.4, 14), L(0x2a62b8)); tub.position.set(kx, ky + 0.2, kz); g.add(tub);
+    interactables.push({ x: kx, z: kz, r: 1.8, label: 'Hit the keg (free)', act: () => { drink(['You pump the keg on a Greenwood lawn and fill a red cup.', 'Someone hands you the tap. Red cup, full.', 'Keg on the lawn. You top off your cup.'][Math.floor(Math.random() * 3)]); act('gw_keg'); } });
+    if (i % 4 === 0) { const tx = pc.yard.x - pc.ux * 2.5, tz = pc.yard.z - pc.uz * 2.5, ty = gy(tx, tz); const t = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 2.4), tblM); t.position.set(tx, ty + 0.72, tz); t.rotation.y = Math.atan2(pc.ux, pc.uz); g.add(t);
+      for (const e of [-1, 1]) for (let c = 0; c < 6; c++) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.12, 8), cupM); const a2 = c < 3 ? c - 1 : c - 4.5, r2 = c < 3 ? 0 : 0.11; cup.position.set(tx + pc.ux * e * (1.05 - r2) + pc.nx * a2 * 0.1, ty + 0.8, tz + pc.uz * e * (1.05 - r2) + pc.nz * a2 * 0.1); g.add(cup); } }
+    if (i % 6 === 2) { for (const sd of [-1, 1]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.0, 0.45), L(0x151515)); const sx = pc.top.x + pc.ux * sd * 2.5, sz = pc.top.z + pc.uz * sd * 2.5; sp.position.set(sx, pc.top.y + 0.5, sz); sp.rotation.y = pc.top.face; g.add(sp); } }
+  });
+  { const N = 220, im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.035, 0.12, 6), cupM, N), q = new THREE.Object3D();
+    for (let i = 0; i < N; i++) { const k = Math.floor(hash(i * 3.1) * (GW_ROAD.length / 2 - 1)), t = hash(i * 5.7), x = GW_ROAD[2 * k] + (GW_ROAD[2 * k + 2] - GW_ROAD[2 * k]) * t, z = GW_ROAD[2 * k + 1] + (GW_ROAD[2 * k + 3] - GW_ROAD[2 * k + 1]) * t, ox = (hash(i * 9.3) - 0.5) * 22, oz = (hash(i * 2.9) - 0.5) * 22;
+      q.position.set(x + ox, gy(x + ox, z + oz) + 0.04, z + oz); q.rotation.set(Math.PI / 2, hash(i) * 6, 0); q.updateMatrix(); im.setMatrixAt(i, q.matrix); } g.add(im); }
+  { const bx = 92, bz = 825, a = Math.atan2(124 - 74, 823 - 826); const ban = textPanel(10, 1.4, 'GREENWOOD BLOCK PARTY', '#00274c', '#ffcb05', '700 64px Oswald, Impact, sans-serif'); ban.material.side = THREE.DoubleSide; ban.position.set(bx, gy(bx, bz) + 5.2, bz); ban.rotation.y = a; g.add(ban);
+    for (const sd of [-1, 1]) { const px = bx + Math.cos(a) * sd * 5.6, pz = bz - Math.sin(a) * sd * 5.6; const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 6, 6), L(0x555555)); pole.position.set(px, gy(px, pz) + 3, pz); g.add(pole); } }
+  // the crowd: the whole street, cups in hand
+  const NC = quality === 'high' ? 130 : 70;
+  for (let i = 0; i < NC; i++) { const k = Math.floor(hash(i * 7.7 + 1) * (GW_ROAD.length / 2 - 1)), t = hash(i * 3.3 + 2), x0 = GW_ROAD[2 * k] + (GW_ROAD[2 * k + 2] - GW_ROAD[2 * k]) * t, z0 = GW_ROAD[2 * k + 1] + (GW_ROAD[2 * k + 3] - GW_ROAD[2 * k + 1]) * t;
+    const dx = GW_ROAD[2 * k + 2] - GW_ROAD[2 * k], dz = GW_ROAD[2 * k + 3] - GW_ROAD[2 * k + 1], l = Math.hypot(dx, dz) || 1, off = (hash(i * 1.9) - 0.5) * 16; let x = x0 - dz / l * off, z = z0 + dx / l * off;
+    if (i % 4 === 3 && GW.porches.length) { const pc = GW.porches[Math.floor(hash(i * 2.3) * GW.porches.length)], u = (hash(i * 8.1) - 0.5) * 4; x = pc.yard.x + pc.ux * u + (hash(i * 3.9) - 0.5) * 3; z = pc.yard.z + pc.uz * u + (hash(i * 5.3) - 0.5) * 3; }
+    const m = makePerson(randomLook(7700 + i)); m.position.set(x, gy(x, z), z); m.rotation.y = hash(i * 4.4) * Math.PI * 2; g.add(m);
+    const el = m.userData.elbows && m.userData.elbows[1]; if (el) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.13, 8), cupM); cup.position.set(0, -0.36, 0.07); el.add(cup); }
+    GW.crowd.push({ mesh: m, mode: hash(i * 6.1) < 0.35 ? 'celebrate' : 'walk', ph: hash(i) * 6 }); }
+  // the Supreme Chancellor of Greenwood, on the porch of 945 Greenwood (brown hair)
+  const porchAt = (hx, hz) => { let bp = null, bd = 1e9; for (const pc of GW.porches) { const [cx, cz] = centroid(D.B[pc.bi].slice(6)), d = Math.hypot(cx - hx, cz - hz); if (d < bd) { bd = d; bp = pc; } } return bd < 12 ? bp : null; };
+  const c945 = porchAt(117, 812), p821 = porchAt(-2, 884);
+  const spot = (pc, fx, fz) => pc ? { x: pc.top.x, z: pc.top.z, y: pc.top.y, face: pc.top.face } : { x: fx, z: fz, y: gy(fx, fz), face: 0 };
+  { const s0 = spot(c945, 117, 818); const m = makePerson({ build: 'classic', skin: 0xf1cfb4, hairStyle: 'short', hair: 0x6b4428, coat: NAVY, pants: 0x3a3f47, hat: 'none', scarf: true, mitten: MAIZE });
+    m.position.set(s0.x, s0.y, s0.z); m.rotation.y = s0.face; g.add(m); GW.chan = { mesh: m, ...s0 };
+    const tag = nameSprite('The Supreme Chancellor', 'of Greenwood · 945 Greenwood'); tag.scale.set(3.4, 0.85, 1); tag.position.set(s0.x, s0.y + 2.6, s0.z); g.add(tag);
+    interactables.push({ x: s0.x + Math.sin(s0.face) * 1.6, z: s0.z + Math.cos(s0.face) * 1.6, r: 2.6, label: 'Talk to the Supreme Chancellor of Greenwood', act: talkChancellor });
+    landmarks['Supreme Chancellor of Greenwood'] = { x: s0.x, z: s0.z, minor: true }; }
+  { const s1 = spot(p821, -6, 880); const m = makePerson({ build: 'classic', skin: 0xe8c3a0, hairStyle: 'short', hair: 0x1d1612, coat: 0x2f3a46, pants: 0x4a5a70, hat: 'maize', scarf: false, mitten: 0x1d1d1f });
+    m.position.set(s1.x, s1.y, s1.z); m.rotation.y = s1.face; g.add(m); GW.rubin = { mesh: m, ...s1 };
+    const tag = nameSprite('Rubin', '821 Packard'); tag.scale.set(2.6, 0.65, 1); tag.position.set(s1.x, s1.y + 2.55, s1.z); g.add(tag);
+    interactables.push({ x: s1.x + Math.sin(s1.face) * 1.6, z: s1.z + Math.cos(s1.face) * 1.6, r: 2.6, label: 'Talk to Rubin', act: talkRubin });
+    landmarks['Rubin · 821 Packard'] = { x: s1.x, z: s1.z, minor: true }; }
+  landmarks['Greenwood Block Party'] = { x: 92, z: 826 };
+}
+function gwGiveParm(on) {
+  if (!GW.hand) { const grp = new THREE.Group(); const tray = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.2), new THREE.MeshStandardMaterial({ color: 0xd9dbdf, metalness: 0.7, roughness: 0.35 })); grp.add(tray);
+    const parm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.14), new THREE.MeshLambertMaterial({ color: 0xc8752e })); parm.position.y = 0.04; grp.add(parm); GW.hand = grp; }
+  const el = me.mesh && me.mesh.userData.elbows && me.mesh.userData.elbows[1]; if (el && GW.hand.parent !== el) { GW.hand.position.set(0, -0.36, 0.1); el.add(GW.hand); }
+  GW.hand.visible = on; GW.parm = on;
+}
+function talkChancellor() { act('gw_chancellor');
+  if (GW.parm) return toast('Supreme Chancellor: “Why are you still here? Rubin is waiting at 821 Packard, end of the street. Do not let it get soggy.”', 5);
+  if (GW.chanCool > 0) return toast('Supreme Chancellor: “Greenwood thanks you for your service. The kitchen is closed. For now.”', 4);
+  gwGiveParm(true); toast('The Supreme Chancellor of Greenwood hands you a tray of chicken parm. “Take this to Rubin at 821 Packard, end of Greenwood. Hurry, it’s still crispin.”', 6);
+  if (typeof missionEvent === 'function') missionEvent('gw_parm');
+}
+function talkRubin() {
+  if (!GW.parm) return toast('Rubin: “Have you seen the Supreme Chancellor? 945 Greenwood. He owes me a chicken parm.”', 4.5);
+  if (GW.rubinT > 0) return;
+  gwGiveParm(false); GW.chanCool = 20; GW.rubinT = 5.5; toast('Rubin: “Gahhh, is that chicken parm?”', 3); act('gw_parm');
+  setTimeout(() => { toast('Rubin: “Yup, you can just tell the way that thing’s crispin.”', 4.5); setCash(cash + 10);
+    if (!achieved.has('Chicken parm delivered')) { achieved.add('Chicken parm delivered'); store.set('mq.ach', [...achieved]); } }, 2700);
+}
+function updateGreenwood(dt) {
+  if (!GW.built) return; const d = Math.hypot(me.pos.x - 90, me.pos.z - 840), near = d < 300; GW.grp.visible = near; if (!near) return;
+  if (GW.chanCool > 0) GW.chanCool -= dt; if (GW.rubinT > 0) GW.rubinT -= dt;
+  if (d < 160) for (const c of GW.crowd) { c.ph += dt; animatePerson(c.mesh, 0, dt, c.mode); }
+  for (const [o, k] of [[GW.chan, 'c'], [GW.rubin, 'r']]) { if (!o) continue; const dd = Math.hypot(me.pos.x - o.x, me.pos.z - o.z); if (dd > 60) continue;
+    const want = dd < 7 ? Math.atan2(me.pos.x - o.x, me.pos.z - o.z) : o.face; let a = want - o.mesh.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); o.mesh.rotation.y += a * Math.min(1, dt * 4);
+    animatePerson(o.mesh, 0, dt, k === 'r' && GW.rubinT > 0 ? 'celebrate' : 'walk'); }
+}
 function buildNPCs() {
   const N = quality === 'high' ? 34 : 18;
   for (let i = 0; i < N; i++) {
@@ -2597,6 +2697,7 @@ function talkTo(n) {
 }
 const _np = new THREE.Vector3();
 function updateNPCs(dt) {
+  updateGreenwood(dt);
   if (deefCool > 0) deefCool -= dt;
   if (cookieT > 0) { cookieT -= dt; if (cookieT <= 0 && cookieHand) cookieHand.visible = false; }
   let best = null, bd = 2.6;
@@ -4621,6 +4722,8 @@ const ACTS = [
   { k: 'block_m_photo', name: 'Photo at the stadium Block M', d: 'The big granite M by the Big House.', at: atInter(/Take a photo at the Block M/) },
   { k: 'daily', name: 'Grab a Michigan Daily', d: 'Newsstands all over campus.', at: atInter(/Grab a Michigan Daily/) },
   { k: 'bike', name: 'Ride your bike', d: 'Press B anywhere to call it.', at: null },
+  { k: 'gw_keg', name: 'Greenwood Block Party', d: 'The whole street is out: kegs on the lawns, beer pong, music on the porches.', at: () => ({ x: -12, z: 878 }) },
+  { k: 'gw_parm', name: 'Chicken parm run', d: 'The Supreme Chancellor of Greenwood (945 Greenwood) has a delivery for Rubin at 821 Packard.', at: () => GW.chan && { x: GW.chan.x + Math.sin(GW.chan.face) * 3, z: GW.chan.z + Math.cos(GW.chan.face) * 3 } },
   { k: 'beer', name: 'Grab a beer', d: 'Buy one at Rick’s or Charley’s, or hit the keg at the Frat Party. Water sobers you up.', at: () => landmarks["Rick's American Cafe"] },
   { k: 'shop', name: 'Visit real Ann Arbor businesses', d: 'Walk up to any storefront sign on State, South U or Main.', at: () => landmarks['Nickels Arcade'] || { x: -205, z: -235 } },
 ];
@@ -4862,7 +4965,7 @@ async function boot() {
       ch.wall = ch.roof = null;
     }
     await step(0.66, 'Building the Big House…'); buildStadium();
-    await step(0.75, 'Landmarks…'); buildBurton(); buildLurie(); buildDiag(); buildGreekSigns(); buildNPCs(); buildBusinesses(); buildFeatured(); buildGolf();
+    await step(0.75, 'Landmarks…'); buildBurton(); buildLurie(); buildDiag(); buildGreekSigns(); buildNPCs(); buildGreenwood(); buildBusinesses(); buildFeatured(); buildGolf();
     // extra landmark positions from the data
     const addL = (label, re) => { const n = lookupNamed(re); if (n) landmarks[label] = edgePoint(n, n.x + 1, n.z + 60); };
     addL('Michigan Union', /^Michigan Union$/); addL('Hill Auditorium', /^Hill Auditorium$/); landmarks['Law Quad'] = { x: -86, z: 296 }; // inside the quad's courtyard addL('Crisler Center', /^Crisler Center$/);
