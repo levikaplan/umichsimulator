@@ -393,6 +393,8 @@ const STYLES = [
   [/^Ruthven/, { wall: '#a25a43', trim: '#d8cdb8', win: 'classic' }],
   [/^Kelsey Museum|^Newberry Hall/, { wall: '#8a6c58', trim: '#c9bfae', roof: 1, roofCol: '#4f5559', win: 'gothic' }],
   [/^Tappan Hall$/, { wall: '#a14f3a', trim: '#d9cfba', roof: 2, roofCol: '#4a4f55', win: 'classic' }],
+  [/^State Theatre$/, { wall: '#d6b673', trim: '#7b4b2e', win: 'classic' }],
+  [/^Michigan Theater$/, { wall: '#8f6e52', trim: '#e6dcc6', win: 'classic' }],
   [/^President's House$/, { wall: '#d8cda9', trim: '#f2efe6', roof: 2, roofCol: '#4f5458', win: 'house' }],
   [/^(Mason Hall|Haven Hall|Tisch Hall|Angell Hall Auditoria|College of Literature, Science, and the Arts)$/, { wall: '#bda385', trim: '#d9ccb7', win: 'classic' }],
   [/^West Hall$|^East Hall$|^Randall Laboratory$|^Chemistry|^Willard H\. Dow|^Dow Laboratory/, { wall: '#934d39', trim: '#d6ccb6', win: 'classic' }],
@@ -557,7 +559,8 @@ function buildBuildings() {
     const ch = chunk(cx, cz);
     const area = Math.abs(ringArea(f));
     const inLawQuad = cx > -195 && cx < -15 && cz > 235 && cz < 400 && (kind === 2 || kind === 0);
-    const st = styleFor(inLawQuad && !name ? 'Law Quad' : name, kind, h, area, yr, roofTag, bi);
+    const ricksBldg = Math.abs(cx - 322) < 5 && Math.abs(cz - 275) < 5; // 611 Church St (Amer's upstairs, Rick's below): grey concrete + dark glass
+    const st = ricksBldg ? { wall: '#6b6e70', trim: '#8d9092', win: 'glass' } : styleFor(inLawQuad && !name ? 'Law Quad' : name, kind, h, area, yr, roofTag, bi);
     const wallC = col(st.wall);
     // pitched roof?
     let roofType = st.roof || 0; if (roofType === 4) roofType = 2;
@@ -2031,6 +2034,7 @@ function buildBusinesses() {
   const accs = [], awn = new Acc(); const used = [];
   let placed = 0;
   for (const [name, cat, bx, bz] of list) {
+    if (/^Rick's/.test(name)) continue; // custom facade in buildRicks
     // nearest building wall whose outside faces open ground (so signs end up on the street, not a party wall)
     let best = null, bd = 22;
     for (const id of near(bx, bz, 22)) {
@@ -2117,6 +2121,50 @@ function marquee(a, title, lines, vertical) {
   chasers.push(bulbs);
 }
 const chasers = [];
+function bulbRow(parent, x0, x1, y, z, n, out) { const m = glowMat(0xfff2b0); for (let i = 0; i < n; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), m.clone()); b.position.set(x0 + (x1 - x0) * i / (n - 1), y, z); parent.add(b); out.push(b); } }
+function brickPanel(g, w, h, base, mortar, band, z) { // re-clad the wall section in the building's real brick colour
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: canvasTex(256, Math.round(256 * h / w), (c, W, H) => { c.fillStyle = mortar; c.fillRect(0, 0, W, H); const bh = Math.max(3, Math.round(H / (h / 0.075) * 1)); for (let y = 0; y < H; y += 4) for (let x = ((y / 4) % 2) * 4; x < W; x += 8) { const v = (Math.random() - 0.5) * 18; const col = new THREE.Color(base); c.fillStyle = `rgb(${Math.round(col.r * 255 + v)},${Math.round(col.g * 255 + v)},${Math.round(col.b * 255 + v)})`; c.fillRect(x + 0.5, y + 0.5, 7, 3); } if (band) { c.fillStyle = band; for (let y = H * 0.12; y < H; y += H * 0.1) c.fillRect(0, y, W, 2); } }) }));
+  m.position.set(0, h / 2, z || 0.07); g.add(m); return m;
+}
+function stateTheatre(a) { // from photos: cream art-deco tower sign with red neon STATE, teal trim, red THEATRE box, cream marquee with teal edges; buff brick pylons with brown bands
+  const g = wallFrame(a), bulbs = []; const L = c => new THREE.MeshLambertMaterial({ color: c });
+  brickPanel(g, 18, Math.min(11, a.h + 0.2), '#d8b874', '#c9b48a', null);
+  const tower = new THREE.Group(); tower.position.set(-0.5, 7.4, 1.2); g.add(tower);
+  const tw = new THREE.Mesh(new THREE.BoxGeometry(1.9, 6.4, 1.1), L(0xe9cf86)); tower.add(tw);
+  for (const sx of [-1, 1]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.08, 6.5, 1.15), glowMat(0x39c6b8)); tr.position.x = sx * 0.97; tower.add(tr); const fin = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.2, 0.9), L(0xe9cf86)); fin.position.set(sx * 1.15, -1, 0); tower.add(fin); }
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 6.2), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(128, 512, (c, W, H) => { c.fillStyle = '#ecd48c'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ff3a2a'; c.lineWidth = 5; c.font = '700 96px Oswald, Impact, sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(255,90,60,.25)'; 'STATE'.split('').forEach((ch, i) => { c.fillText(ch, W / 2, 96 + i * 96); c.strokeText(ch, W / 2, 96 + i * 96); }); }) })); face.position.z = 0.56; tower.add(face);
+  const box = textPanel(3.6, 0.8, 'THEATRE', '#c8401f', '#ffe08a'); box.position.set(-0.5, 3.75, 1.85); g.add(box);
+  const boxB = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.85, 0.4), L(0xc8401f)); boxB.position.set(-0.5, 3.75, 1.62); g.add(boxB);
+  const mq = new THREE.Group(); mq.position.set(0, 3.0, 1.7); g.add(mq);
+  mq.add(new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.6, 3.4), L(0xead79a)));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(9.0, 1.25), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(512, 72, (c, W, H) => { c.fillStyle = '#fbfaf2'; c.fillRect(0, 0, W, H); c.strokeStyle = '#33b5a8'; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6); c.fillStyle = '#111'; c.font = '700 22px Oswald, Impact, sans-serif'; c.textAlign = 'center'; c.fillText('HOLIDAY CLASSICS · MIDNIGHT MOVIES', W / 2, 30); c.fillText('GO BLUE · BEAT OSU', W / 2, 58); }) })); board.position.z = 1.71; mq.add(board);
+  const snowTop = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.08, 3.4), L(0xf4f6f8)); snowTop.position.y = 0.84; mq.add(snowTop);
+  bulbRow(mq, -4.6, 4.6, -0.84, 1.6, 40, bulbs); chasers.push(bulbs);
+  // banded pylons either side
+  for (const x of [-6, 5.6]) { const py = new THREE.Mesh(new THREE.BoxGeometry(2.2, 10, 0.5), new THREE.MeshLambertMaterial({ map: canvasTex(64, 256, (c, W, H) => { c.fillStyle = '#d9b876'; c.fillRect(0, 0, W, H); c.fillStyle = '#8a5a3a'; for (let y = 0; y < H; y += 16) c.fillRect(0, y, W, 5); }) })); py.position.set(x, 5, 0.25); g.add(py); }
+}
+function michiganTheater(a) { // from photos: tall dark blade sign with white MICHIGAN, black marquee with gold crest M, blue/white diamond tile band, white cupolas
+  const g = wallFrame(a), bulbs = []; const L = c => new THREE.MeshLambertMaterial({ color: c });
+  brickPanel(g, 17, Math.min(12, a.h + 0.2), '#8c6a4e', '#7a6656', null);
+  const blade = new THREE.Group(); blade.position.set(-5.2, 7.8, 1.0); g.add(blade);
+  blade.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 7.2, 1.4), L(0x1d2433)));
+  for (const s of [-1, 1]) { const tp = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 7.0), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(96, 512, (c, W, H) => { c.fillStyle = '#161c2a'; c.fillRect(0, 0, W, H); c.fillStyle = '#f4f1e6'; c.font = '700 54px Oswald, Impact, sans-serif'; c.textAlign = 'center'; 'MICHIGAN'.split('').forEach((ch, i) => c.fillText(ch, W / 2, 62 + i * 58)); }) })); tp.position.x = s * 0.21; tp.rotation.y = s * Math.PI / 2; blade.add(tp); }
+  const mq = new THREE.Group(); mq.position.set(0, 3.2, 1.6); g.add(mq);
+  mq.add(new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.5, 3.2), L(0x121212)));
+  const top = textPanel(4.6, 0.6, 'MICHIGAN', '#121212', '#f4f1e6'); top.position.set(0, 1.08, 1.0); mq.add(top);
+  const topB = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.7, 0.2), L(0x121212)); topB.position.set(0, 1.08, 0.88); mq.add(topB);
+  const crest = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), glowMat(0xc9a227)); crest.position.set(0, 1.7, 1.0); mq.add(crest);
+  const cm = blockM(0.55, 0.04, NAVY, null); cm.position.set(0, 1.7, 1.03); mq.add(cm);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.15), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(512, 80, (c, W, H) => { c.fillStyle = '#0d0d0d'; c.fillRect(0, 0, W, H); c.fillStyle = '#f3ecd8'; c.font = '600 24px Oswald, Impact, sans-serif'; c.textAlign = 'center'; c.fillText('IT’S A WONDERFUL LIFE', W / 2, 32); c.fillText('HOLIDAY SING-ALONG · SAT 7PM', W / 2, 64); }) })); board.position.z = 1.61; mq.add(board);
+  const snowTop = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.08, 3.2), L(0xf4f6f8)); snowTop.position.y = 0.79; mq.add(snowTop);
+  bulbRow(mq, -3.7, 3.7, -0.8, 1.5, 32, bulbs); chasers.push(bulbs);
+  const lobby = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.4), glowMat(0xffc27a)); lobby.position.set(0, 1.2, 0.18); g.add(lobby);
+  // blue and white diamond tile band and arched windows with medallions
+  const tile = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.9), new THREE.MeshLambertMaterial({ map: canvasTex(256, 16, (c, W, H) => { c.fillStyle = '#e9e5da'; c.fillRect(0, 0, W, H); c.fillStyle = '#2e5b9a'; for (let x = 0; x < W; x += 16) { c.beginPath(); c.moveTo(x + 8, 1); c.lineTo(x + 15, 8); c.lineTo(x + 8, 15); c.lineTo(x + 1, 8); c.fill(); } }) })); tile.position.set(0, 9.4, 0.14); g.add(tile);
+  for (const x of [-2.4, 0, 2.4]) { const arch = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20, 0, Math.PI), L(0xe6dcc6)); arch.position.set(x, 7.3, 0.13); g.add(arch); const med = new THREE.Mesh(new THREE.CircleGeometry(0.25, 16), L(0x7a3a2a)); med.position.set(x, 7.75, 0.15); g.add(med); }
+  for (const x of [-4.4, 4.4]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), L(0xe8e4da)); pil.position.set(x, 10.6, 0.3); g.add(pil); const dome = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), L(0xf2f0ea)); dome.position.set(x, 11.1, 0.3); g.add(dome); }
+}
+
 function featuredFront(a, neon, glow) { // lit display windows, a door and a neon sign behind the glass
   const g = wallFrame(a);
   const win = glowMat(glow || 0xffd9a0);
@@ -2126,8 +2174,8 @@ function featuredFront(a, neon, glow) { // lit display windows, a door and a neo
   return g;
 }
 const FEATURED = [
-  [/^Michigan Theater$/, a => marquee(a, 'Michigan', ['MICHIGAN THEATER', 'FILMS · CONCERTS · EVENTS'], 'MICHIGAN')],
-  [/^State Theatre$/, a => marquee(a, 'State', ['STATE THEATRE', 'NOW SHOWING'], 'STATE')],
+  [/^Michigan Theater$/, a => michiganTheater(a)],
+  [/^State Theatre$/, a => stateTheatre(a)],
   [/^Pizza House$/, a => featuredFront(a, 'Open late', 0xffe0b0)],
   [/^The Brown Jug$/, a => featuredFront(a, 'Go Blue', 0xffcf8a)],
   [/^Good Time Charley's$/, a => featuredFront(a, 'Charley’s', 0xffd59a)],
@@ -2144,38 +2192,54 @@ const FEATURED = [
 const RICKS = { at: null, line: [], slots: [], room: { x: 3200, z: -3200 }, inside: false, queued: -1, qT: 0, people: [], lights: [], grp: null, door: null, beat: null };
 function buildFeatured() {
   for (const [re, fn] of FEATURED) for (const n in BIZ_AT) if (re.test(n)) { try { fn(BIZ_AT[n]); } catch (e) { console.warn(e); } break; }
-  const a = BIZ_AT["Rick's American Cafe"] || BIZ_AT["Rick's"]; if (a) buildRicks(a);
+  buildRicks();
 }
-function buildRicks(a) {
-  RICKS.at = a; const g = wallFrame(a);
-  // facade dressing: black awning, red neon script, stairwell going down with a railing, bouncer and rope
-  const aw = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 1.6), new THREE.MeshLambertMaterial({ color: 0x111111 })); aw.position.set(0, 3.0, 0.8); aw.rotation.x = 0.25; g.add(aw);
-  const awS = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.04, 1.5), new THREE.MeshLambertMaterial({ color: 0xf4f6f8 })); awS.position.set(0, 3.1, 0.8); awS.rotation.x = 0.25; g.add(awS);
-  const sign = textPanel(3.4, 0.9, "Rick's", '#0b0b0b', '#ff3344', 'italic 700 120px Georgia, serif'); sign.position.set(0, 3.85, 0.2); g.add(sign);
-  const pit = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.4), new THREE.MeshBasicMaterial({ color: 0x050505 })); pit.rotation.x = -Math.PI / 2; pit.position.set(0, 0.21, 1.9); g.add(pit);
-  const stepM = new THREE.MeshLambertMaterial({ color: 0x55504a });
-  for (let i = 0; i < 6; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.03, 0.42), stepM); st.position.set(0, 0.2 - i * 0.002, 3.4 - i * 0.5); g.add(st); }
-  const railM = new THREE.MeshLambertMaterial({ color: 0x1b1b1b });
-  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 3.5), railM); r.position.set(s * 0.95, 1.05, 1.9); g.add(r); for (let k = 0; k < 4; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.0, 0.05), railM); p.position.set(s * 0.95, 0.55, 0.3 + k * 1.1); g.add(p); } }
-  const ropeM = new THREE.MeshLambertMaterial({ color: 0x8b0000 });
-  for (const z of [0.6, 2.2]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.0, 8), new THREE.MeshLambertMaterial({ color: 0xc9a227 })); post.position.set(1.6, 0.6, z + 0.6); g.add(post); }
-  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), ropeM); rope.rotation.x = Math.PI / 2; rope.position.set(1.6, 0.95, 2.0); g.add(rope);
+function buildRicks() {
+  // 611 Church St, from the venue's own photo: grey concrete building with a deep canopy over Amer's and Yogurtrush,
+  // Rick's entrance at the right-hand (south) corner in a red-brick bay with a glowing glass-block window and red neon script above,
+  // and the alley on the right where the line wraps
+  const a = { px: 306.2, pz: 286.6, nx: -1, nz: 0, ex: 0, ez: 1, h: 11.7 }; RICKS.at = a; const g = wallFrame(a); // local +x = south (your right as you face it), +z = out to the street
+  const lam = c => new THREE.MeshLambertMaterial({ color: c });
+  // canopy band with recessed downlights over the storefronts
+  const cx0 = -24.6, cx1 = 0.4, cw = cx1 - cx0;
+  const can = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.75, 3.0), lam(0x7d8083)); can.position.set((cx0 + cx1) / 2, 4.1, 1.5); g.add(can);
+  const canS = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.06, 3.0), lam(0xf4f6f8)); canS.position.set((cx0 + cx1) / 2, 4.5, 1.5); g.add(canS);
+  const band = new THREE.Mesh(new THREE.PlaneGeometry(cw, 0.75), lam(0xb9b4aa)); band.position.set((cx0 + cx1) / 2, 4.1, 3.01); g.add(band);
+  for (let x = cx0 + 1.2; x < cx1; x += 2.4) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.09, 10), glowMat(0xfff1c8)); d.rotation.x = Math.PI / 2; d.position.set(x, 3.72, 2.4); g.add(d); }
+  // storefronts under the canopy: Amer's and Yogurtrush with black sign boards and lit windows
+  const front = (x0, x1, name, sub) => {
+    const w = x1 - x0, cx = (x0 + x1) / 2;
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.6, 2.5), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(256, 96, (c, W, H) => { const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#f6d7a4'); gr.addColorStop(1, '#8a5a34'); c.fillStyle = gr; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(60,35,20,.55)'; for (let i = 0; i < 6; i++) c.fillRect(10 + i * 42, H * 0.55, 26, H * 0.45); }) })); glass.position.set(cx, 1.45, 0.2); g.add(glass);
+    for (let k = 0; k <= 3; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 0.1), lam(0x222222)); m.position.set(x0 + 0.3 + k * (w - 0.6) / 3, 1.45, 0.24); g.add(m); }
+    const sb = textPanel(w - 0.4, 0.62, '', '#111', '#fff'); sb.material.map = canvasTex(512, Math.round(512 * 0.62 / (w - 0.4)), (c, W, H) => { c.fillStyle = '#101010'; c.fillRect(0, 0, W, H); c.fillStyle = '#f2e6c8'; c.textAlign = 'center'; c.font = `700 ${Math.round(H * 0.5)}px Georgia, serif`; c.fillText(name, W / 2, H * 0.55); c.font = `400 ${Math.round(H * 0.2)}px "Work Sans", sans-serif`; c.fillText(sub, W / 2, H * 0.86); }); sb.position.set(cx, 3.35, 0.3); g.add(sb);
+  };
+  front(-24, -13.5, "AMER'S", 'DELICATESSEN · ESPRESSO'); front(-13, -4, 'yogurtrush', 'naturally sweet');
+  // the brick entrance bay with the glowing glass-block window and door
+  const brick = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#5a2c22'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) { c.fillStyle = `rgb(${140 + Math.random() * 30},${60 + Math.random() * 20},${45 + Math.random() * 15})`; c.fillRect(x + 1, y + 1, 14, 6); } }, true);
+  const bm = new THREE.MeshLambertMaterial({ map: brick });
+  for (const x of [-3.6, 0.9]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.7, 0.7), bm); p.position.set(x, 1.85, 0.35); g.add(p); }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.5, 0.7), bm); lintel.position.set(-1.35, 3.45, 0.35); g.add(lintel);
+  const gb = canvasTex(256, 192, (c, w, h) => { c.fillStyle = '#ff7a2a'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 24) for (let x = 0; x < w; x += 24) { const gr = c.createRadialGradient(x + 12, y + 12, 2, x + 12, y + 12, 15); gr.addColorStop(0, '#ffd27a'); gr.addColorStop(1, '#e2441c'); c.fillStyle = gr; c.fillRect(x + 1.5, y + 1.5, 21, 21); } });
+  const blk = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.6), new THREE.MeshBasicMaterial({ map: gb, toneMapped: false })); blk.position.set(-1.35, 2.3, 0.22); g.add(blk);
+  const dr = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.5), lam(0x2a1a14)); dr.position.set(-1.35, 0.75, 0.22); g.add(dr);
+  // red neon "Rick's" script above the canopy
+  const neon = textPanel(3.6, 1.2, "Rick's", 'rgba(0,0,0,0)', '#ff3d4d', 'italic 700 150px "Brush Script MT", Georgia, serif'); neon.material.transparent = true; neon.position.set(-1.2, 5.6, 0.12); g.add(neon);
+  const neonBack = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.12, toneMapped: false })); neonBack.position.set(-1.2, 5.6, 0.1); g.add(neonBack);
+  // street lamp at the curb, rope stanchions and the bouncer
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 4.2, 8), lam(0x1a1a1a)); pole.position.set(-2.5, 2.1, 6.4); g.add(pole);
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), glowMat(0xfff4d6)); globe.position.set(-2.5, 4.4, 6.4); g.add(globe);
+  for (const x of [1.2, 2.6]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.0, 8), new THREE.MeshLambertMaterial({ color: 0xc9a227 })); post.position.set(x, 0.5, 1.4); g.add(post); }
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6), lam(0x8b0000)); rope.rotation.z = Math.PI / 2; rope.position.set(1.9, 0.85, 1.4); g.add(rope);
   const bouncer = makePerson({ build: 'classic', skin: 0x6e4630, hairStyle: 'buzz', hair: 0x161210, coat: 0x111111, pants: 0x1e1e22, hat: 'navy', scarf: false, mitten: 0x111111 });
-  bouncer.position.set(-1.5, 0.15, 1.1); bouncer.scale.setScalar(1.12); g.add(bouncer); RICKS.bouncer = bouncer;
-  const tag = nameSprite("Rick's American Cafe", 'Line or skip ($20)'); tag.scale.set(3.6, 0.9, 1); tag.position.set(0, 5, 0.6); g.add(tag);
-  // the line: along the wall to the right (as you face the door), then around the corner down the alley
-  const rx = a.nz, rz = -a.nx; let cx = a.px + a.nx * 1.0, cz = a.pz + a.nz * 1.0; const slots = [];
-  let dx = rx, dz = rz, turned = false;
-  for (let i = 0; i < 16; i++) {
-    let nx = cx + dx * (i ? 0.95 : 2.4), nz = cz + dz * (i ? 0.95 : 2.4);
-    if (!turned && (insideSolid(nx - a.nx * 1.3, nz - a.nz * 1.3, 1) === null) && i > 2) { dx = -a.nx; dz = -a.nz; turned = true; nx = cx + dx * 1.3; nz = cz + dz * 1.3; }
-    if (insideSolid(nx, nz, 1)) { dx = rx; dz = rz; nx = cx + dx * 0.95; nz = cz + dz * 0.95; }
-    slots.push([nx, nz]); cx = nx; cz = nz;
-  }
+  bouncer.position.set(-0.2, 0.15, 1.1); bouncer.scale.setScalar(1.12); g.add(bouncer); RICKS.bouncer = bouncer;
+  const tag = nameSprite("Rick's American Cafe", 'Line or skip ($20)'); tag.scale.set(3.6, 0.9, 1); tag.position.set(-1.3, 7.2, 0.8); g.add(tag);
+  // the line: down the sidewalk to the corner, then around it and down the alley on the right
+  const slots = [[304.7, 288.2], [304.7, 289.3], [304.9, 290.5], [305.9, 291.4]];
+  for (let x = 307.0; x < 336 && slots.length < 30; x += 0.95) slots.push([x, 291.2 + (slots.length % 2) * 0.25]);
   RICKS.slots = slots;
-  for (let i = 0; i < 14; i++) { const p = makePerson(randomLook(300 + i)); p.position.set(slots[i][0], stadiumH(slots[i][0], slots[i][1]), slots[i][1]); scene.add(p); RICKS.line.push({ mesh: p, slot: i, ph: Math.random() * 6 }); }
-  RICKS.door = { x: a.px + a.nx * 2.2, z: a.pz + a.nz * 2.2 };
-  interactables.push({ x: RICKS.door.x, z: RICKS.door.z, r: 2.4, label: "Talk to the bouncer at Rick's", act: ricksChoice });
+  for (let i = 0; i < 22; i++) { const p = makePerson(randomLook(300 + i)); p.position.set(slots[i][0], stadiumH(slots[i][0], slots[i][1]), slots[i][1]); scene.add(p); RICKS.line.push({ mesh: p, slot: i, ph: Math.random() * 6 }); }
+  RICKS.door = { x: a.px - 1.6, z: a.pz - 1.35 };
+  interactables.push({ x: RICKS.door.x, z: RICKS.door.z, r: 2.6, label: "Talk to the bouncer at Rick's", act: ricksChoice });
   landmarks["Rick's American Cafe"] = { x: RICKS.door.x, z: RICKS.door.z, biz: true };
   buildRicksInside();
 }
