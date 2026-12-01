@@ -894,11 +894,11 @@ function buildBurton() {
     for (const off of [-2.6, 0, 2.6]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 6.5), dark); o.position.set(cx + sx * 5.62 + sz * off, 50.5, cz + sz * 5.62 - sx * off); o.rotation.y = a; scene.add(o); }
   }
   landmarks['Burton Memorial Tower'] = { x: cx + 9, z: cz + 4 };
-  interactables.push({ x: cx + 9, z: cz + 4, r: 3, label: 'Listen to the Burton Tower carillon', act: () => { audio.start(); audio.carillon(1); act('carillon'); toast(audio.soundOn ? 'The Charles Baird Carillon rings out over campus.' : 'The carillon is ringing! Turn Sound on in the menu to hear it.', 4); } });
+  interactables.push({ x: cx + 9, z: cz + 4, r: 3, label: 'Listen to the Burton Tower carillon', act: () => { audio.start(); audio.carillon(1); act('carillon'); missionEvent('carillon'); toast(audio.soundOn ? 'The Charles Baird Carillon rings out over campus.' : 'The carillon is ringing! Turn Sound on in the menu to hear it.', 4); } });
 }
 let bellT = 75;
 function updateBells(dt) { // the carillon chimes every couple of minutes; louder the closer you are to Burton
-  if ((bellT -= dt) > 0) return; bellT = 150; const d = Math.hypot(me.pos.x + 42.6, me.pos.z + 270.6); if (d < 600 && !curRoom()) audio.carillon(clamp(1 - d / 600, 0.08, 1));
+  if ((bellT -= dt) > 0) return; bellT = 150; const d = Math.hypot(me.pos.x + 42.6, me.pos.z + 270.6); if (d < 600 && !curRoom()) audio.carillon(clamp(1 - d / 600, 0.08, 1)); if (d < 250) { missionEvent('carillon'); toast('The Burton Tower carillon is ringing.', 3); }
 }
 // ---- Snowballs: T throws one where you're looking; students hit by one react, and some throw back
 const SNOW_B = []; let snowGeo = null, snowMat = null, snowHits = 0;
@@ -919,7 +919,7 @@ function updateSnowballs(dt) {
     const b = SNOW_B[i]; b.t += dt; b.v.y -= 12 * dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position;
     let done = b.t > 4 || p.y < groundAt(p.x, p.z, p.y + 0.3) || insideSolid(p.x, p.z, p.y);
     if (!done && b.me) for (const n of npcs) { if (n.off) continue; const q = n.mesh.position; if (Math.abs(p.x - q.x) < 0.45 && Math.abs(p.z - q.z) < 0.45 && p.y - q.y > 0.3 && p.y - q.y < 1.9) {
-      done = true; snowHits++; n.pause = 2.5; n.hitT = 1.2; toast(n.name + ': “' + HIT_LINES[Math.floor(Math.random() * HIT_LINES.length)] + '”  (' + snowHits + ' hit' + (snowHits > 1 ? 's' : '') + ')', 2.5);
+      done = true; snowHits++; missionEvent('snowhit'); n.pause = 2.5; n.hitT = 1.2; toast(n.name + ': “' + HIT_LINES[Math.floor(Math.random() * HIT_LINES.length)] + '”  (' + snowHits + ' hit' + (snowHits > 1 ? 's' : '') + ')', 2.5);
       if (snowHits === 10 && !achieved.has('Snowball champion')) { achieved.add('Snowball champion'); store.set('mq.ach', [...achieved]); toast('★ Snowball champion of the Diag! 10 hits.', 5); act('snowball_10'); }
       if (Math.random() < 0.6) setTimeout(() => { const f = new THREE.Vector3(q.x, q.y + 1.6, q.z), dx = me.pos.x - q.x, dz = me.pos.z - q.z, L = Math.hypot(dx, dz) || 1, tt = L / 15; throwSnowball(f, new THREE.Vector3(dx / tt, (me.pos.y + 1.2 - f.y) / tt + 6 * tt, dz / tt), false); }, 700);
       break; } }
@@ -2459,7 +2459,7 @@ function drawTrivia() {
 function answerTrivia(k) {
   if (!quiz) return; const q = TRIVIA[quiz.order[quiz.i]], ok = k === q[2]; if (ok) quiz.score++;
   toast(ok ? 'Correct! Go Blue.' : 'Nope: ' + q[1][q[2]] + '.', 2.5); quiz.i++;
-  if (quiz.i >= 5) { const sc = quiz.score; closeTrivia(); toast(`Fishbowl trivia: ${sc}/5. ` + (sc === 5 ? 'Perfect! You get a free bluebook.' : sc >= 3 ? 'Solid. You’re a real Wolverine.' : 'Go study in the Ugli.'), 5); track('trivia_done', { score: sc }); if (sc === 5) { achieved.add('Trivia master'); store.set('mq.ach', [...achieved]); } }
+  if (quiz.i >= 5) { const sc = quiz.score; closeTrivia(); toast(`Fishbowl trivia: ${sc}/5. ` + (sc === 5 ? 'Perfect! You get a free bluebook.' : sc >= 3 ? 'Solid. You’re a real Wolverine.' : 'Go study in the Ugli.'), 5); track('trivia_done', { score: sc }); if (sc >= 3) missionEvent('trivia'); if (sc === 5) { achieved.add('Trivia master'); store.set('mq.ach', [...achieved]); } }
   else drawTrivia();
 }
 function closeTrivia() { const el = $('#trivia'); if (el) el.style.display = 'none'; quiz = null; state = 'play'; }
@@ -2504,7 +2504,7 @@ function buildBuses() {
     landmarks['Blue Bus · ' + st.name] = { x: sx, z: sz, minor: true };
   }
   for (const st of stops) { if (st.sx === undefined) continue; const dst = stops[st.to]; if (dst.sx === undefined) continue;
-    interactables.push({ x: st.sx, z: st.sz, r: 5, label: 'Ride the Blue Bus to ' + dst.name, act: () => { act('blue_bus'); fade(() => { teleport(dst.sx + dst.nx * 2, dst.sz + dst.nz * 2); toast('The Blue Bus drops you at ' + dst.name + '. ' + (dst.to === 0 ? 'Duderstadt, the Wave Field and Lurie Tower are close by.' : 'Back in the middle of it all.'), 5); }); } }); }
+    interactables.push({ x: st.sx, z: st.sz, r: 5, label: 'Ride the Blue Bus to ' + dst.name, act: () => { act('blue_bus'); missionEvent('bus'); fade(() => { teleport(dst.sx + dst.nx * 2, dst.sz + dst.nz * 2); toast('The Blue Bus drops you at ' + dst.name + '. ' + (dst.to === 0 ? 'Duderstadt, the Wave Field and Lurie Tower are close by.' : 'Back in the middle of it all.'), 5); }); } }); }
 }
 function buildZingermans() { // the deli in Kerrytown: brick corner building and a line out the door
   const a = Object.entries(BIZ_AT).find(([k]) => /^Zingerman's Deli$/.test(k)); if (!a) return; const at = a[1];
@@ -2516,6 +2516,7 @@ function buildZingermans() { // the deli in Kerrytown: brick corner building and
 function buildYost() { // Yost Ice Arena: walk in and skate (slippery!) under the banners
   const at = openFront('Yost Ice Arena'); if (!at) return;
   const W = 34, L = 66, H = 14;
+  landmarks['Yost Ice Arena'] = { x: at.px + at.nx * 4, z: at.pz + at.nz * 4 };
   const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#7a3a2a'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 12; x < w; x += 24) { c.fillStyle = `rgb(${120 + Math.random() * 30},${55 + Math.random() * 15},${40 + Math.random() * 10})`; c.fillRect(x + 1, y + 1, 22, 6); } }, true); wt.repeat.set(8, 2);
   const r = roomShell('Yost Ice Arena', 3500, -3200, W, L, H, wt, 0xdfe9f2, 0x2a2f36);
   r.name = 'Yost Ice Arena'; r.at = at; r.hemi = 0.9; r.amb = 0.18; r.ice = true; r.spawn = [0, L / 2 - 1.6, Math.PI]; r.hello = 'Yost Ice Arena. The ice is slick: you’re skating now. Go Blue hockey!'; r.bye = 'Back out on State Street.';
@@ -2532,7 +2533,7 @@ function buildYost() { // Yost Ice Arena: walk in and skate (slippery!) under th
   ban.forEach((t, i) => { const b2 = textPanel(5, 1.4, t, '#00274c', '#ffcb05', '700 44px Oswald, Impact, sans-serif'); b2.position.set(-12 + i * 6, H - 3, -L / 2 + 0.1); g.add(b2); });
   for (const [x, z] of [[-8, -15], [8, -15], [-8, 15], [8, 15], [0, 0]]) { const l = new THREE.PointLight(0xffffff, 12, 30, 1.5); l.position.set(x, H - 1, z); g.add(l); }
   interactables.push({ x: r.x, z: r.z + L / 2 - 2, r: 2.6, label: 'Leave Yost', act: exitRoom });
-  interactables.push({ x: at.px + at.nx * 2, z: at.pz + at.nz * 2, r: 3, label: 'Go into Yost Ice Arena (skate!)', act: () => { act('yost_skate'); enterRoom(r); } });
+  interactables.push({ x: at.px + at.nx * 2, z: at.pz + at.nz * 2, r: 3, label: 'Go into Yost Ice Arena (skate!)', act: () => { act('yost_skate'); enterRoom(r); missionEvent('yost'); } });
 }
 function buildFeatured() {
   try { buildYost(); } catch (e) { console.warn(e); }
@@ -2849,6 +2850,16 @@ const MISSIONS = [
   { id: 'dash', title: 'Campus Dash', steps: [
     { txt: 'Step on the M on the Diag and finish the Campus Dash', at: () => ({ x: -1, z: 6.2 }), ev: 'dash' },
   ], reward: 'You ran across campus. Your 8 AM is still early, though.' },
+  { id: 'winter', title: 'Winter in Ann Arbor', steps: [
+    { txt: 'Hit 5 students with snowballs (T) on the Diag', at: () => ({ x: -1, z: 16 }), ev: 'snowhit', n: 5 },
+    { txt: 'Skate at Yost Ice Arena', at: () => (landmarks['Yost Ice Arena']) || { x: -233, z: 1016 }, ev: 'yost' },
+    { txt: 'Hear the Burton Tower carillon', at: () => landmarks['Burton Memorial Tower'], ev: 'carillon' },
+  ], reward: 'Snowballs, skating and bells. Peak Michigan winter.' },
+  { id: 'hero', title: 'Campus web-slinger', steps: [
+    { txt: 'Swing from a rooftop with your web (hold R)', at: () => ({ x: 330, z: 175 }), ev: 'web' },
+    { txt: 'Ride the Blue Bus to North Campus', at: () => landmarks['Blue Bus · Central Campus'], ev: 'bus' },
+    { txt: 'Ace Fishbowl trivia (3 or more right) at Angell Hall', at: () => ({ x: -190, z: 40 }), ev: 'trivia' },
+  ], reward: 'Web-slinger, bus rider, trivia whiz. Ann Arbor’s friendly neighborhood Wolverine.' },
 ];
 const mState = Object.assign({ done: [], cur: 0, step: 0, n: 0 }, store.get('mq.missions', {}));
 function mSave() { store.set('mq.missions', mState); }
@@ -2923,7 +2934,7 @@ function collide(p, y, r) {
 const achieved = new Set(store.get('mq.ach', []));
 // ---- Web-slinging: hold R (or the Web button) to shoot a line to the nearest rooftop ahead and swing; let go to fly
 const WEB = { on: false, air: false, a: new THREE.Vector3(), L: 0, vel: new THREE.Vector3(), line: null, used: false };
-function webFire() {
+function webFire() { setTimeout(() => WEB.on && missionEvent('web'), 600);
   if (me.onBike || curRoom() || state !== 'play') return;
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw); let best = null;
   for (let d = 10; d <= 62 && !best; d += 2.5) for (const side of [0, -5, 5, -10, 10]) {
