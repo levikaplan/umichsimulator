@@ -2501,7 +2501,29 @@ function buildZingermans() { // the deli in Kerrytown: brick corner building and
   const ch = textPanel(1.6, 0.9, 'Reubens!', '#1d1d1d', '#f4f1e6', '600 40px Georgia, serif'); ch.position.set(-2.6, 0.75, 0.9); g.add(ch);
   landmarks["Zingerman's Deli"] = { x: at.px + at.nx * 3, z: at.pz + at.nz * 3, biz: true };
 }
+function buildYost() { // Yost Ice Arena: walk in and skate (slippery!) under the banners
+  const at = openFront('Yost Ice Arena'); if (!at) return;
+  const W = 34, L = 66, H = 14;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#7a3a2a'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 12; x < w; x += 24) { c.fillStyle = `rgb(${120 + Math.random() * 30},${55 + Math.random() * 15},${40 + Math.random() * 10})`; c.fillRect(x + 1, y + 1, 22, 6); } }, true); wt.repeat.set(8, 2);
+  const r = roomShell('Yost Ice Arena', 3500, -3200, W, L, H, wt, 0xdfe9f2, 0x2a2f36);
+  r.name = 'Yost Ice Arena'; r.at = at; r.hemi = 0.9; r.amb = 0.18; r.ice = true; r.spawn = [0, L / 2 - 1.6, Math.PI]; r.hello = 'Yost Ice Arena. The ice is slick: you’re skating now. Go Blue hockey!'; r.bye = 'Back out on State Street.';
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const ice = new THREE.Mesh(new THREE.PlaneGeometry(26, 58), new THREE.MeshLambertMaterial({ map: canvasTex(128, 256, (c, w, h) => { c.fillStyle = '#f4f9fd'; c.fillRect(0, 0, w, h); c.fillStyle = '#c8102e'; c.fillRect(0, h / 2 - 2, w, 4); c.fillRect(0, h * 0.06, w, 1.5); c.fillRect(0, h * 0.94, w, 1.5); c.fillStyle = '#1d3a8a'; c.fillRect(0, h * 0.36, w, 4); c.fillRect(0, h * 0.64, w, 4); c.strokeStyle = '#1d3a8a'; c.lineWidth = 2; c.beginPath(); c.arc(w / 2, h / 2, 18, 0, 7); c.stroke(); c.fillStyle = '#ffcb05'; c.font = '900 40px Arial Black, Impact'; c.textAlign = 'center'; c.fillText('M', w / 2, h / 2 + 14); }) }));
+  ice.rotation.x = -Math.PI / 2; ice.position.y = 0.08; g.add(ice);
+  for (const [x, z, w, d] of [[-13.2, 0, 0.3, 58], [13.2, 0, 0.3, 58], [0, -29.2, 26.6, 0.3], [0, 29.2, 26.6, 0.3]]) { const bd = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), lam(0xf8f8f8)); bd.position.set(x, 0.55, z); g.add(bd); const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.12, d + 0.05), lam(0xffcb05)); cap.position.set(x, 1.12, z); g.add(cap); }
+  boxSolid(r, -13.4, -29.4, -13, 29.4, 1.1); boxSolid(r, 13, -29.4, 13.4, 29.4, 1.1); boxSolid(r, -13.4, -29.4, 13.4, -29, 1.1); boxSolid(r, -13.4, 29, -3, 29.4, 1.1); boxSolid(r, 3, 29, 13.4, 29.4, 1.1);
+  for (const z of [-25.5, 25.5]) { const goal = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.2, 1.0), new THREE.MeshLambertMaterial({ color: 0xc8102e, wireframe: true })); goal.position.set(0, 0.6, z + Math.sign(z) * 0.4); g.add(goal); }
+  // stands both sides with fans, banners up high
+  for (const sx of [-1, 1]) { for (let row = 0; row < 6; row++) { const st = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5 + row * 0.7, 58), lam(row % 2 ? 0x1b2633 : 0x22303f)); st.position.set(sx * (14.6 + row * 0.4), (0.5 + row * 0.7) / 2, 0); g.add(st); }
+    for (let i = 0; i < 26; i++) { if (hash(i * 3 + sx) < 0.35) continue; const p = makePerson(randomLook(3000 + i + (sx > 0 ? 50 : 0))); const row = i % 5; p.position.set(sx * (14.4 + row * 0.4), 0.5 + row * 0.7 - 0.2, -26 + i * 2); p.rotation.y = -sx * Math.PI / 2; g.add(p); r.people.push({ mesh: p, mode: 'celebrate', ph: Math.random() * 6 }); } }
+  const ban = ['NCAA CHAMPIONS', '1948 · 1951 · 1952 · 1953', '1955 · 1956 · 1964', '1996 · 1998 · NINE TITLES', 'GO BLUE'];
+  ban.forEach((t, i) => { const b2 = textPanel(5, 1.4, t, '#00274c', '#ffcb05', '700 44px Oswald, Impact, sans-serif'); b2.position.set(-12 + i * 6, H - 3, -L / 2 + 0.1); g.add(b2); });
+  for (const [x, z] of [[-8, -15], [8, -15], [-8, 15], [8, 15], [0, 0]]) { const l = new THREE.PointLight(0xffffff, 12, 30, 1.5); l.position.set(x, H - 1, z); g.add(l); }
+  interactables.push({ x: r.x, z: r.z + L / 2 - 2, r: 2.6, label: 'Leave Yost', act: exitRoom });
+  interactables.push({ x: at.px + at.nx * 2, z: at.pz + at.nz * 2, r: 3, label: 'Go into Yost Ice Arena (skate!)', act: () => { act('yost_skate'); enterRoom(r); } });
+}
 function buildFeatured() {
+  try { buildYost(); } catch (e) { console.warn(e); }
   try { buildBuses(); } catch (e) { console.warn(e); }
   try { buildZingermans(); } catch (e) { console.warn(e); }
   try { buildDailyBoxes(); } catch (e) { console.warn(e); }
@@ -2938,7 +2960,7 @@ function updatePlayer(dt) {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
   const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = -fz, rz = fx;
-  let mx = rx * ix - fx * iz, mz = rz * ix - fz * iz; const mag = Math.hypot(mx, mz);
+  let mx = rx * ix - fx * iz, mz = rz * ix - fz * iz; let mag = Math.hypot(mx, mz);
   const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || input.touchRun;
   const jump = keys.has('Space') || input.jump;
   const prev = me.pos.clone();
@@ -2964,6 +2986,10 @@ function updatePlayer(dt) {
     mode = WEB.on ? 'climb' : 'air';
   } else {
     const sp = run ? 7.8 : 4.3; me.speed = mag * sp;
+    const rmI = curRoom(); if (rmI && rmI.ice) { // skating: momentum and a long glide
+      me.iv = me.iv || new THREE.Vector2(); if (mag > 0.05) { me.iv.x += mx / mag * 7 * dt; me.iv.y += mz / mag * 7 * dt; } me.iv.multiplyScalar(Math.exp(-dt * 0.35)); const ivl = me.iv.length(); if (ivl > (run ? 11 : 7.5)) me.iv.multiplyScalar((run ? 11 : 7.5) / ivl);
+      me.pos.x += me.iv.x * dt; me.pos.z += me.iv.y * dt; me.speed = Math.min(ivl, 6); if (ivl > 0.3) { const want = Math.atan2(me.iv.x, me.iv.y); let d = want - me.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); me.heading += d * Math.min(1, dt * 6); } mag = 0;
+    }
     if (mag > 0.05) { me.pos.x += mx / mag * me.speed * dt; me.pos.z += mz / mag * me.speed * dt; const want = Math.atan2(mx, mz); let d = want - me.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); me.heading += d * Math.min(1, dt * 12); }
   }
   const webbing = WEB.air;
