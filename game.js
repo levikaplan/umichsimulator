@@ -574,6 +574,13 @@ function buildBuildings() {
       if (roofType && h > 4) { o = obb(f); if (!o || area / o.area < 0.72 || o.hw > 22) { o = null; } }
       if (o) { rh = Math.min(o.hw * 0.85 * (st.steep || 1), h * 0.45, 9); wh = h - rh; } else roofType = 0;
     }
+    // houses and Greek houses read as "no roof" with a flat top: give small residential buildings a pitched roof
+    if (!o && !(roofType && rh) && (st.win === 'house' || st.greek || kind === 1 || kind === 4) && area < 900 && h < 16) {
+      const ob = obb(f);
+      if (ob && area / ob.area >= 0.6 && ob.hw < 14) { o = ob; roofType = st.roof === 2 || hash(bi * 3) < 0.4 ? 2 : 1; if (roofType === 2 && o.hl < o.hw) roofType = 3; rh = Math.min(o.hw * 0.75, 4.2); }
+      else { roofType = 1; rh = Math.min(3.6, Math.sqrt(area) * 0.17); }
+      wh = Math.max(3, h - rh * 0.35); h = wh + rh;
+    }
     let imgC = null;
     if (Lr && Lr[5]) { const r = Lr[5] >> 16 & 255, g = Lr[5] >> 8 & 255, bb = Lr[5] & 255; if (!(g > r + 12 && g > bb + 8)) imgC = new THREE.Color(Lr[5]); }
     bStyle[bi] = { st, wallC, ch, name, kind, wh };
@@ -637,7 +644,7 @@ function reverseRing(f) { const o = []; for (let i = f.length - 2; i >= 0; i -= 
 // Ground: snow, areas, roads, rivers
 // ---------------------------------------------------------------------
 const AREA_STYLE = { 1: [0x9fb5c7, 0.07], 2: [0x8d9298, 0.06], 3: [0xe9eef3, 0.05], 4: [0xe2e7e4, 0.04], 5: [0xf6f8fb, 0.03], 6: [0xc6cacf, 0.08], 7: [0xeef1f4, 0.03] };
-const ROAD_STYLE = { 1: [15, 0x6b7178, .14], 2: [12.5, 0x6e747b, .14], 3: [10, 0x737980, .14], 4: [8, 0x7e848b, .13], 5: [4.5, 0x8c9198, .12], 6: [2.4, 0xb6bbc2, .17], 7: [6, 0xbfc3c8, .16], 8: [1.9, 0xb9bec4, .17], 9: [34, 0x8ea8bd, .09], 10: [4, 0x8ea8bd, .09] };
+const ROAD_STYLE = { 1: [15, 0x6b7178, .14], 2: [12.5, 0x6e747b, .14], 3: [10, 0x737980, .14], 4: [8, 0x7e848b, .13], 5: [4.5, 0x8c9198, .12], 6: [2.4, 0xb6bbc2, .17], 7: [6, 0xbfc3c8, .16], 8: [1.9, 0xb9bec4, .165], 9: [34, 0x8ea8bd, .09], 10: [4, 0x8ea8bd, .09] };
 const parks = [], woods = [];
 function buildGround() {
   const W = WB.x1 - WB.x0 + 3000, H = WB.z1 - WB.z0 + 3000;
@@ -662,8 +669,8 @@ function buildGround() {
     const st = ROAD_STYLE[r[0]]; if (!st) continue;
     const pts = r.slice(1);
     { let inB = false; for (let i = 0; i < pts.length; i += 2) if (Math.abs(pts[i] - ST.x) < 105 && Math.abs(pts[i + 1] - ST.z) < 112 && bowlS(pts[i] - ST.x, pts[i + 1] - ST.z) < 0.95) { inB = true; break; } if (inB) continue; }
-    const diagWalk = (r[0] === 6 || r[0] === 7) && inDiag(pts[0], pts[1]) && inDiag(pts[pts.length - 2], pts[pts.length - 1]);
-    ribbon(acc, pts, diagWalk ? 4.2 : st[0], st[2], diagWalk ? C(0x9c6a5c) : C(st[1]));
+    let diagWalk = false; if (r[0] === 6 || r[0] === 7 || r[0] === 8) { let nin = 0; for (let i = 0; i < pts.length; i += 2) if (inDiag(pts[i], pts[i + 1])) nin++; diagWalk = nin * 2 >= pts.length / 2; }
+    ribbon(acc, pts, diagWalk ? 4.2 : st[0], diagWalk ? 0.2 : st[2], diagWalk ? C(0x9c6a5c) : C(st[1]));
     if (r[0] <= 3) ribbon(acc, pts, 0.25, st[2] + 0.02, yellow);
     if (r[0] <= 4) roadsForTrees.push(r);
     if (r[0] === 6 || r[0] === 7) paths.push(pts);
@@ -974,15 +981,105 @@ function buildDiag() {
   landmarks['The Cube'] = { x: cx, z: cz + 5 };
   // The Rock at Washtenaw & Hill
   const rx = 800.4, rz = 490.6;
-  const rg = new THREE.IcosahedronGeometry(2.2, 1); const p = rg.attributes.position;
-  for (let i = 0; i < p.count; i++) { const k = 1 + (hash(i * 31) - 0.5) * 0.25; p.setXYZ(i, p.getX(i) * k * 1.3, Math.max(-0.4, p.getY(i)) * k * 0.85, p.getZ(i) * k); }
-  rg.computeVertexNormals();
-  rockMat = new THREE.MeshLambertMaterial({ color: 0x1f4e9a }); rock = new THREE.Mesh(rg, rockMat); rock.position.set(rx, 1.2, rz); scene.add(rock);
-  const rm = blockM(1.8, 0.1); rm.position.set(rx, 1.6, rz + 2.05); scene.add(rm);
-  addSolid({ f: [rx - 2.6, rz - 2, rx + 2.6, rz - 2, rx + 2.6, rz + 2, rx - 2.6, rz + 2], top: 3, mh: 0, name: 'The Rock', kind: 9 });
-  const paints = [0x1f4e9a, 0xffcb05, 0xc2185b, 0x2e7d32, 0x6a1b9a, 0xef6c00, 0x00274c, 0xffffff];
-  interactables.push({ x: rx, z: rz, r: 4.5, label: 'Paint the Rock', act: () => { rockMat.color.setHex(paints[Math.floor(Math.random() * paints.length)]); missionEvent('rock'); toast('Fresh coat on the Rock. Someone will paint over it by morning.'); } });
+  buildRock(rx, rz);
+  interactables.push({ x: rx, z: rz, r: 4.8, label: 'Paint the Rock', act: () => openRockPaint() });
   landmarks['The Rock'] = { x: rx, z: rz + 7 };
+}
+
+// ---------------------------------------------------------------------
+// The Rock: smooth boulder with decades of paint, and a painting activity
+// Texture layout: left half = street side (+z), right half = back side
+// ---------------------------------------------------------------------
+const ROCK = { cv: null, g: null, tex: null, R: [2.35, 2.2, 1.85], undo: [], side: 0, tool: 'brush', color: '#ffcb05', size: 18, x: 0, z: 0 };
+function rockNoise(x, y, z) { return Math.sin(x * 1.7 + 1.3) * Math.cos(z * 1.4 + 0.4) * 0.07 + Math.sin(y * 2.3 + x * 0.9) * 0.05 + Math.sin(z * 3.1 - y * 1.2) * 0.025; }
+function buildRock(rx, rz) {
+  ROCK.x = rx; ROCK.z = rz;
+  const cv = ROCK.cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; ROCK.g = cv.getContext('2d');
+  const saved = store.get('mq.rockPaint', null);
+  if (saved) { const im = new Image(); im.onload = () => { ROCK.g.drawImage(im, 0, 0); ROCK.tex.needsUpdate = true; }; im.src = saved; }
+  defaultRockPaint();
+  const tex = ROCK.tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  // smooth, lumpy boulder: a deformed sphere sunk into the ground
+  const sg = new THREE.SphereGeometry(1, 72, 40).toNonIndexed(); const P = sg.attributes.position, n = P.count;
+  const [ax, ay, az] = ROCK.R;
+  for (let i = 0; i < n; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const k = 1 + rockNoise(x, y, z); x *= ax * k; z *= az * k; y = (y < -0.25 ? -0.25 - (y + 0.25) * 0.15 : y) * ay * k + 0.3; P.setXYZ(i, x, y, z); }
+  // planar UVs from the front / back, chosen per triangle so nothing smears across the seam
+  const uv = new Float32Array(n * 2), W = ax * 1.15, H = ay * 1.3;
+  for (let t = 0; t < n; t += 3) {
+    const front = (P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) >= 0;
+    for (let j = 0; j < 3; j++) { const i = t + j, x = P.getX(i), y = P.getY(i); let u = clamp(0.5 + x / (2 * W), 0, 1); if (!front) u = 1 - u; uv[i * 2] = (front ? 0 : 0.5) + u * 0.5; uv[i * 2 + 1] = clamp((y + 0.2) / H, 0, 1); }
+  }
+  sg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); sg.computeVertexNormals();
+  rockMat = new THREE.MeshLambertMaterial({ map: tex }); rock = new THREE.Mesh(sg, rockMat); rock.position.set(rx, 0, rz); rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
+  // snow cap on top
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, 0.55), new THREE.MeshLambertMaterial({ color: 0xf4f6f8 })); cap.scale.set(ax * 0.72, ay * 0.35, az * 0.7); cap.position.set(rx, ay * 0.65 + 0.36, rz); scene.add(cap); ROCK.cap = cap;
+  addSolid({ f: [rx - ax, rz - az, rx + ax, rz - az, rx + ax, rz + az, rx - ax, rz + az], top: ay * 1.2 + 0.3, mh: 0, name: 'The Rock', kind: 9 });
+}
+function paintLayers(g, x0, w, h) { // years of old paint peeking through
+  for (let k = 0; k < 40; k++) { g.fillStyle = ['#1f4e9a', '#ffcb05', '#c2185b', '#2e7d32', '#6a1b9a', '#ef6c00', '#00274c', '#ffffff', '#b71c1c'][Math.floor(Math.random() * 9)]; g.beginPath(); g.ellipse(x0 + Math.random() * w, Math.random() * h, 20 + Math.random() * 60, 12 + Math.random() * 40, Math.random() * 3, 0, 7); g.fill(); }
+}
+function defaultRockPaint() {
+  const g = ROCK.g; paintLayers(g, 0, 1024, 512);
+  for (const x0 of [0, 512]) { g.fillStyle = '#00274c'; g.globalAlpha = 0.94; g.fillRect(x0, 0, 512, 512); g.globalAlpha = 1; }
+  stampM(g, 256, 250, 150, '#ffcb05'); g.font = '700 64px Oswald, Impact, sans-serif'; g.fillStyle = '#ffcb05'; g.textAlign = 'center'; g.fillText('GO BLUE', 256, 420);
+  g.fillStyle = '#ffcb05'; g.font = '700 70px Oswald, Impact, sans-serif'; g.fillText('BEAT OSU', 768, 300);
+}
+function stampM(g, x, y, w, color) { const s = w / 10; g.fillStyle = color; g.beginPath(); MPTS.forEach(([px, py], i) => { const X = x + (px - 5) * s, Y = y - (py - 3.5) * s; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.fill(); }
+function stampHeart(g, x, y, w, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x, y + w * 0.35); g.bezierCurveTo(x - w * 0.6, y - w * 0.1, x - w * 0.3, y - w * 0.55, x, y - w * 0.22); g.bezierCurveTo(x + w * 0.3, y - w * 0.55, x + w * 0.6, y - w * 0.1, x, y + w * 0.35); g.fill(); }
+function stampStar(g, x, y, w, c) { g.fillStyle = c; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? w * 0.22 : w * 0.5; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fill(); }
+const BAD_WORDS = ['fuck', 'shit', 'bitch', 'cunt', 'dick', 'cock', 'pussy', 'asshole', 'bastard', 'slut', 'whore', 'fag', 'nigg', 'nigga', 'retard', 'kike', 'spic', 'chink', 'tranny', 'rape', 'nazi', 'hitler', 'kys', 'penis', 'vagina', 'porn', 'sex', 'cum', 'tits', 'boob', 'damn', 'piss', 'wank', 'twat', 'dyke', 'coon'];
+function cleanText(t) {
+  const norm = t.toLowerCase().replace(/[0@]/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/[4]/g, 'a').replace(/[5$]/g, 's').replace(/7/g, 't').replace(/[^a-z]/g, '');
+  return !BAD_WORDS.some(w => norm.includes(w));
+}
+function rockSave() { try { store.set('mq.rockPaint', ROCK.cv.toDataURL('image/jpeg', 0.85)); } catch {} ROCK.tex.needsUpdate = true; }
+function rockPush() { ROCK.undo.push(ROCK.g.getImageData(0, 0, 1024, 512)); if (ROCK.undo.length > 15) ROCK.undo.shift(); }
+function openRockPaint() {
+  state = 'rock'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock();
+  $('#rockPanel').classList.remove('hide'); $('#touch').classList.add('hide'); $('#lookHint').classList.add('hide');
+  // stand in front of the rock and look at it
+  me.pos.set(ROCK.x + 2.2, 0, ROCK.z + 6.2); me.heading = Math.PI; cam.yaw = 0.3; cam.pitch = 0.1; cam.dist = 6; cam.snap = true;
+  drawRockPreview(); missionEvent('rock');
+}
+function closeRockPaint() { $('#rockPanel').classList.add('hide'); rockSave(); state = 'play'; if (TOUCH) $('#touch').classList.remove('hide'); toast('Nice work. Your paint job is on the Rock until someone paints over it.', 4.5); }
+function drawRockPreview() { const pc = $('#rockCv'), g = pc.getContext('2d'); g.clearRect(0, 0, pc.width, pc.height); g.drawImage(ROCK.cv, ROCK.side * 512, 0, 512, 512, 0, 0, pc.width, pc.height);
+  // rock outline guide
+  g.save(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([6, 6]); g.lineWidth = 2; g.beginPath(); g.ellipse(pc.width / 2, pc.height * 0.62, pc.width * 0.44, pc.height * 0.56, 0, Math.PI, 0); g.stroke(); g.restore(); }
+function rockPt(e) { const pc = $('#rockCv'), r = pc.getBoundingClientRect(); return [ROCK.side * 512 + (e.clientX - r.left) / r.width * 512, (e.clientY - r.top) / r.height * 512]; }
+function rockDab(x, y, x0, y0) {
+  const g = ROCK.g, c = ROCK.color, s = ROCK.size, lo = ROCK.side * 512, hi = lo + 512;
+  g.save(); g.beginPath(); g.rect(lo, 0, 512, 512); g.clip();
+  if (ROCK.tool === 'brush') { g.strokeStyle = c; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = s; g.beginPath(); g.moveTo(x0 ?? x, y0 ?? y); g.lineTo(x, y); g.stroke(); g.globalAlpha = 0.25; g.lineWidth = s * 0.5; g.strokeStyle = '#000'; g.globalCompositeOperation = 'overlay'; g.beginPath(); g.moveTo((x0 ?? x) + 2, (y0 ?? y) + 2); g.lineTo(x + 2, y + 2); g.stroke(); }
+  else if (ROCK.tool === 'spray') { g.fillStyle = c; for (let k = 0; k < s * 2; k++) { const a = Math.random() * 7, r = Math.random() * s * 1.3; g.globalAlpha = 0.5; g.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, 2, 2); } }
+  g.restore();
+}
+function setupRockPaint() {
+  const pal = ['#ffcb05', '#00274c', '#ffffff', '#111111', '#c2185b', '#d32f2f', '#ef6c00', '#2e7d32', '#1f4e9a', '#6a1b9a', '#4fc3f7', '#f8bbd0'];
+  const pe = $('#rpColors'); pal.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.onclick = () => { ROCK.color = c; pe.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); }; if (c === ROCK.color) b.classList.add('on'); pe.appendChild(b); });
+  const seg = (sel, opts, set) => { const el = $(sel); opts.forEach(([v, l], i) => { const b = document.createElement('button'); b.className = i === 0 ? 'on' : ''; b.textContent = l; b.onclick = () => { set(v); el.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); }; el.appendChild(b); }); };
+  seg('#rpTools', [['brush', 'Brush'], ['spray', 'Spray'], ['M', 'Block M'], ['heart', 'Heart'], ['star', 'Star'], ['text', 'Text']], v => { ROCK.tool = v; $('#rpTextRow').classList.toggle('hide', v !== 'text'); });
+  seg('#rpSize', [[18, 'Medium'], [8, 'Thin'], [36, 'Thick']], v => ROCK.size = v);
+  seg('#rpSide', [[0, 'Street side'], [1, 'Back side']], v => { ROCK.side = v; drawRockPreview(); });
+  const pc = $('#rockCv'); let last = null;
+  pc.addEventListener('pointerdown', e => {
+    e.preventDefault(); pc.setPointerCapture(e.pointerId); rockPush(); const [x, y] = rockPt(e); const t = ROCK.tool, w = ROCK.size * 5;
+    if (t === 'M') stampM(ROCK.g, x, y, w * 1.4, ROCK.color);
+    else if (t === 'heart') stampHeart(ROCK.g, x, y, w, ROCK.color);
+    else if (t === 'star') stampStar(ROCK.g, x, y, w, ROCK.color);
+    else if (t === 'text') {
+      const txt = $('#rpText').value.trim().slice(0, 24); if (!txt) { toast('Type your message first.'); return; }
+      if (!cleanText(txt)) { toast('Keep it friendly. Try a different message.'); ROCK.undo.pop(); return; }
+      const g = ROCK.g; g.save(); g.beginPath(); g.rect(ROCK.side * 512, 0, 512, 512); g.clip(); let fs = ROCK.size * 3.2; g.font = `700 ${fs}px Oswald, Impact, sans-serif`; while (g.measureText(txt).width > 470 && fs > 20) { fs -= 4; g.font = `700 ${fs}px Oswald, Impact, sans-serif`; }
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ROCK.color; g.fillText(txt.toUpperCase(), x, y); g.restore();
+    } else { last = [x, y]; rockDab(x, y); }
+    ROCK.tex.needsUpdate = true; drawRockPreview();
+  });
+  pc.addEventListener('pointermove', e => { if (!last) return; const [x, y] = rockPt(e); rockDab(x, y, last[0], last[1]); last = [x, y]; ROCK.tex.needsUpdate = true; drawRockPreview(); });
+  const up = () => { last = null; }; pc.addEventListener('pointerup', up); pc.addEventListener('pointercancel', up);
+  $('#rpUndo').onclick = () => { const im = ROCK.undo.pop(); if (im) { ROCK.g.putImageData(im, 0, 0); ROCK.tex.needsUpdate = true; drawRockPreview(); } };
+  $('#rpCoat').onclick = () => { rockPush(); const g = ROCK.g; g.fillStyle = ROCK.color; g.fillRect(ROCK.side * 512, 0, 512, 512); g.globalAlpha = 0.12; paintLayers(g, ROCK.side * 512, 512, 512); g.globalAlpha = 1; g.fillStyle = ROCK.color; g.globalAlpha = 0.85; g.fillRect(ROCK.side * 512, 0, 512, 512); g.globalAlpha = 1; ROCK.tex.needsUpdate = true; drawRockPreview(); };
+  $('#rpDone').onclick = closeRockPaint;
+  $('#rpText').addEventListener('keydown', e => e.stopPropagation());
 }
 // signs of Greek houses + named landmarks found in data
 function nameSprite(text, sub) {
@@ -1394,7 +1491,7 @@ const Q4 = [
   { c: '0:20', o: 'M', dn: 1, ds: 10, y: 11, t: 'kneel', ye: 9, txt: 'J.J. McCarthy takes a knee. Michigan wins The Game.', ce: '0:00', cheer: 6 },
 ];
 const DUR = { run: 18, pass: 20, inc: 17, fg: 18, xp: 14, ko: 20, to: 9, pen: 11, int: 24, kneel: 15 };
-const PRE = 6.5;
+const PRE = 5.6;
 const OFF_SLOTS = [[-4.2, 1], [-2.1, 1], [0, 1], [2.1, 1], [4.2, 1], [0, 4.6], [1.6, 6.3], [-18, 1], [17, 1], [10, 1.8], [6.4, 1.2]];
 const DEF_SLOTS = [[-3.1, -1.2], [-1, -1.2], [1, -1.2], [3.1, -1.2], [-5.5, -5], [0, -5.5], [5.5, -5], [-18, -6], [17, -6], [-8, -13], [8, -13]];
 const FG_SLOTS = [[-4.2, 1], [-2.1, 1], [0, 1], [2.1, 1], [4.2, 1], [0, 6.4], [-1.6, 8.6], [-6.2, 1.3], [6.2, 1.3], [-7.4, 1.6], [7.4, 1.6]];
@@ -1459,7 +1556,7 @@ function updateGame(dt) {
     const hc = new THREE.Vector2(0, zL - d * 9);
     players.forEach(p => {
       const offense = p.team === play.o, faceDir = offense ? (d < 0 ? Math.PI : 0) : (d < 0 ? 0 : Math.PI);
-      if (scrim && offense && t < 2.6) { const a = p.i / 11 * Math.PI * 2; moveTo(p, hc.x + Math.sin(a) * 1.5, hc.y + Math.cos(a) * 1.5, 5); if (p.pos.distanceTo(hc) < 2.3) p.lookAt = Math.atan2(hc.x - p.pos.x, hc.y - p.pos.y); return; }
+      if (scrim && offense && t < 2.2) { const a = p.i / 11 * Math.PI * 2; moveTo(p, hc.x + Math.sin(a) * 1.5, hc.y + Math.cos(a) * 1.5, 5); if (p.pos.distanceTo(hc) < 2.3) p.lookAt = Math.atan2(hc.x - p.pos.x, hc.y - p.pos.y); return; }
       moveTo(p, p.home.x, p.home.y, offense ? 6.5 : 5);
       const there = p.pos.distanceTo(p.home) < 0.35;
       if (there || p.spd < 0.3) p.lookAt = p.team === 'R' ? null : faceDir;
@@ -1556,7 +1653,8 @@ function updateGame(dt) {
       if (reached || (T === 'ko' && play.tb && play.caught)) { play.done = true; resolve(); }
     }
   } 
-  if (play.done && t >= play.dur) { if (game.i + 1 < Q4.length) setupPlay(game.i + 1); }
+  // move on quickly once the whistle blows (keeps the action flowing, especially when fast-forwarding)
+  if (play.done && (t >= play.dur || play.doneT >= (play.T === 'to' || play.T === 'pen' ? 1.6 : play.T === 'int' ? 5 : play.T === 'fg' || play.T === 'xp' ? 3.6 : 3))) { if (game.i + 1 < Q4.length) setupPlay(game.i + 1); }
   placePlayers(dt);
 }
 function placePlayers(dt) {
@@ -1814,7 +1912,7 @@ function buildNPCs() {
     npcs.push(n); placeNPC(n, 0, 160);
   }
   // Deef: light skin, brown hair, maize-and-blue, with a tin of cookies by the Diag boards
-  deef = { mesh: makePerson({ build: 'classic', skin: 0xf3d2b8, hairStyle: 'short', hair: 0x6b4428, coat: NAVY, pants: 0x3c5a80, hat: 'none', scarf: true, mitten: MAIZE }), x: 9, z: 15.5, face: 0 };
+  deef = { mesh: makePerson({ build: 'classic', skin: 0xf3d2b8, hairStyle: 'short', hair: 0x6b4428, coat: NAVY, pants: 0x3c5a80, hat: 'none', scarf: true, mitten: MAIZE }), x: 26, z: 24, face: 0 };
   scene.add(deef.mesh); deef.mesh.position.set(deef.x, stadiumH(deef.x, deef.z), deef.z);
   const tag = nameSprite('Deef', 'Cookies on the Diag'); tag.scale.set(2.6, 0.65, 1); tag.position.set(deef.x, 2.55, deef.z); scene.add(tag);
   const tin = new THREE.Group(); const L = c => new THREE.MeshLambertMaterial({ color: c });
@@ -1822,7 +1920,7 @@ function buildNPCs() {
   for (let k = 0; k < 6; k++) { const ck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 12), L(0xc58a45)); ck.position.set(Math.cos(k) * 0.11, 0.05, Math.sin(k) * 0.11); tin.add(ck); }
   tin.position.set(0, -0.34, 0.12); deef.mesh.userData.elbows[0].add(tin);
   interactables.push({ x: deef.x, z: deef.z, r: 3, label: 'Talk to Deef', act: talkDeef });
-  landmarks['Deef (cookies)'] = { x: deef.x, z: deef.z };
+  landmarks['Deef \u{1F36A}'] = { x: deef.x, z: deef.z, minor: true };
 }
 const DEEF_LINES = [
   'Hey! I’m Deef. Want a cookie? Chocolate chip, baked them this morning.',
@@ -1971,7 +2069,7 @@ function buildBusinesses() {
       const opts = (BIZ_DO[cat] || BIZ_DO.shop)(name); toast(opts[Math.floor(Math.random() * opts.length)], 4.5);
       if (!visitedBiz.has(name)) { visitedBiz.add(name); store.set('mq.biz', [...visitedBiz]); } missionEvent('shop');
     } });
-    if (/^(Zingerman|Comet Coffee|Michigan Theater|State Theatre|Pizza House|Brown Jug|Literati|Blimpy|Insomnia Cookies|Good Time Charley|Rick's|Frita|Ashley's|Fleetwood)/.test(name)) landmarks[name] = { x: ix, z: iz };
+    if (/^(Zingerman|Comet Coffee|Michigan Theater|State Theatre|Pizza House|Brown Jug|Literati|Blimpy|Insomnia Cookies|Good Time Charley|Rick's|Frita|Ashley's|Fleetwood)/.test(name)) landmarks[name] = { x: ix, z: iz, biz: true };
   }
   for (let i = 0; i < atlases.length; i++) {
     const tex = new THREE.CanvasTexture(atlases[i]); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAX_ANISO || 4;
@@ -2270,7 +2368,20 @@ function drawMap() {
   for (const [n, x, z] of DISTRICTS) { g.fillStyle = 'rgba(0,39,76,.75)'; g.fillText(n.toUpperCase(), sx(x), sz(z)); }
   // landmarks
   g.font = `600 ${Math.round(12 * dpr)}px "Work Sans", sans-serif`;
-  for (const [n, p] of Object.entries(landmarks)) { const x = sx(p.x), y = sz(p.z); g.fillStyle = '#ffcb05'; g.strokeStyle = '#00274c'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(x, y, 5 * dpr, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#00274c'; g.fillText(n, x, y - 13 * dpr); }
+  { // landmark pins + labels that never overlap: major places first, labels try 4 spots, otherwise hidden until you zoom in
+    const boxes = [], ents = Object.entries(landmarks).sort((a, b) => (a[1].minor ? 1 : 0) - (b[1].minor ? 1 : 0) || (a[1].biz ? 1 : 0) - (b[1].biz ? 1 : 0));
+    const hit = r => boxes.some(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
+    for (const [n, p] of ents) { const x = sx(p.x), y = sz(p.z); if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue; boxes.push([x - 7 * dpr, y - 7 * dpr, x + 7 * dpr, y + 7 * dpr]); }
+    for (const [n, p] of ents) {
+      const x = sx(p.x), y = sz(p.z); if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue;
+      g.fillStyle = p.minor ? '#fff' : '#ffcb05'; g.strokeStyle = '#00274c'; g.lineWidth = 2.5 * dpr; g.beginPath(); g.arc(x, y, (p.biz ? 4 : 6.5) * dpr, 0, 7); g.fill(); g.stroke();
+      const tw = g.measureText(n).width + 12 * dpr, th = 20 * dpr;
+      const spots = [[x - tw / 2, y - 12 * dpr - th], [x - tw / 2, y + 11 * dpr], [x + 11 * dpr, y - th / 2], [x - 11 * dpr - tw, y - th / 2]];
+      for (const [lx, ly] of spots) { const r = [lx, ly, lx + tw, ly + th]; if (hit(r)) continue; boxes.push(r);
+        g.fillStyle = 'rgba(0,39,76,.88)'; g.beginPath(); g.roundRect ? g.roundRect(lx, ly, tw, th, 4 * dpr) : g.rect(lx, ly, tw, th); g.fill();
+        g.fillStyle = p.minor ? '#fff' : '#ffcb05'; g.textBaseline = 'middle'; g.fillText(n, lx + tw / 2, ly + th / 2 + 1 * dpr); g.textBaseline = 'middle'; break; }
+    }
+  }
   if (mapView.s > 0.8) { g.font = `500 ${Math.round(10 * dpr)}px "Work Sans", sans-serif`; g.fillStyle = '#334'; for (const n of named) if (n.kind === 2 || n.kind === 4 || n.kind === 3) { const x = sx(n.x), y = sz(n.z); if (x > 0 && y > 0 && x < W && y < H) g.fillText(n.name.length > 28 ? n.name.slice(0, 27) + '…' : n.name, x, y); } }
   if (marker) { g.fillStyle = '#e53935'; g.beginPath(); g.arc(sx(marker.x), sz(marker.z), 7 * dpr, 0, 7); g.fill(); }
   // me
@@ -2370,7 +2481,7 @@ let state = 'title'; // title | play | custom | pause
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (state === 'play' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (e.code === 'Escape') { if (mapView.open) { closeMap(); return; } if (state === 'play') return pause(true); if (state === 'pause') return pause(false); }
+  if (e.code === 'Escape') { if (state === 'rock') { closeRockPaint(); return; } if (mapView.open) { closeMap(); return; } if (state === 'play') return pause(true); if (state === 'pause') return pause(false); }
   if (state !== 'play') return;
   if (mapView.open) { if (e.code === 'KeyM') closeMap(); return; }
   keys.add(e.code);
@@ -2529,13 +2640,13 @@ async function boot() {
     { const cr = lookupNamed(/^Crisler Center$/); if (cr) { const m = blockM(14, 1); m.position.set(cr.x, 24, cr.z); m.rotation.y = Math.PI / 2; scene.add(m); const m2 = m.clone(); m2.rotation.y = -Math.PI / 2; scene.add(m2); } }
     { const sh = lookupNamed(/^Schembechler Hall$/); if (sh) { const m = blockM(6, 0.5); const t = solids.find(s => s.name === 'Schembechler Hall'); m.position.set(sh.x, (t ? t.top : 12) + 3.2, sh.z); scene.add(m); } }
     await step(0.82, 'Planting trees and stringing banners…'); const nt = plantTrees(); placeLampsAndBanners();
-    await step(0.9, 'Drawing the map…'); renderMapImage(); setupMap();
+    await step(0.9, 'Drawing the map…'); renderMapImage(); setupMap(); setupRockPaint();
     await step(0.95, 'Let it snow…'); buildSnow(); rebuildMe(); setupTouch();
     me.pos.set(-1, 0, 24); me.heading = Math.PI;
     renderer.compile(scene, camera);
     await step(1, '');
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
-    window.__mq = { npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
