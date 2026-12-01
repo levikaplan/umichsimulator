@@ -2121,7 +2121,7 @@ function buildBusinesses() {
   const list = D.BZ || []; if (!list.length) return;
   const SW = 512, SH = 84, COLS = 4, ROWS = 24, PER = COLS * ROWS; const atlases = [];
   const accs = [], awn = new Acc(); const used = []; const sfF = new Acc(), sfG = new Acc(true);
-  const isFeat = n => /^Rick's/.test(n) || FEATURED.some(([re]) => re.test(n));
+  const isFeat = n => /^Rick's|^Zingerman's Deli$/.test(n) || FEATURED.some(([re]) => re.test(n));
   const GLOW = { food: 0xffd9a0, bar: 0xffb870, coffee: 0xffe6c0, sweet: 0xfff0d8, bank: 0xe8f0ff, books: 0xffe2b0, show: 0xffd090, grocery: 0xf2f6ff, shop: 0xfff2dc };
   let placed = 0;
   for (const [name, cat, bx, bz] of list) {
@@ -2465,7 +2465,45 @@ function buildDailyBoxes() {
     interactables.push({ x, z, r: 1.6, label: 'Grab a Michigan Daily', act: () => { act('daily'); toast('The Michigan Daily: “' + DAILY[Math.floor(Math.random() * DAILY.length)] + '”', 5); } });
   }
 }
+// ---- The Blue Bus between Central and North Campus
+function makeBus(label) {
+  const g = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.9, 12), L(0x00274c)); body.position.y = 1.75; g.add(body);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.57, 0.25, 12.02), L(0xffcb05)); stripe.position.y = 1.0; g.add(stripe);
+  const win = new THREE.MeshBasicMaterial({ color: 0x8fb0cc, toneMapped: false });
+  for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 1.0), win); w.position.set(sx * 1.285, 2.3, -0.3); w.rotation.y = sx * Math.PI / 2; g.add(w); }
+  const ws = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.4), win); ws.position.set(0, 2.2, 6.01); g.add(ws);
+  const sign = textPanel(2.2, 0.32, label, '#111', '#ffb000', '700 40px Oswald, Impact, sans-serif'); sign.position.set(0, 3.0, 6.02); g.add(sign);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 11.9), L(0xf4f6f8)); roof.position.y = 3.25; g.add(roof);
+  for (const z of [-3.8, 3.6]) for (const sx of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 14), L(0x1a1a1a)); wh.rotation.z = Math.PI / 2; wh.position.set(sx * 1.2, 0.5, z); g.add(wh); }
+  for (const sx of [-0.8, 0.8]) { const hl = new THREE.Mesh(new THREE.CircleGeometry(0.16, 10), glowMat(0xfff4d0)); hl.position.set(sx, 0.9, 6.02); g.add(hl); }
+  return g;
+}
+function buildBuses() {
+  const stops = [{ name: 'Central Campus', x: 20, z: -205, to: 1, sign: 'NORTHWOOD' }, { name: 'North Campus (Pierpont)', x: 1705, z: -1600, to: 0, sign: 'CENTRAL' }];
+  for (const st of stops) {
+    const r = nearestRoad(st.x, st.z); if (!r) continue; st.rx = r[0]; st.rz = r[1];
+    const dx = st.x - r[0], dz = st.z - r[1], L = Math.hypot(dx, dz) || 1; st.nx = dx / L; st.nz = dz / L; // toward the sidewalk
+    const bus = makeBus(st.sign); bus.position.set(r[0] + st.nx * 1.2, 0, r[1] + st.nz * 1.2); bus.rotation.y = Math.atan2(-st.nz, st.nx); scene.add(bus);
+    const sx = r[0] + st.nx * 4.2, sz = r[1] + st.nz * 4.2; st.sx = sx; st.sz = sz;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), new THREE.MeshLambertMaterial({ color: 0x555555 })); pole.position.set(sx, 1.3, sz); scene.add(pole);
+    const ps = textPanel(0.9, 0.5, 'BUS', '#00274c', '#ffcb05'); ps.position.set(sx, 2.4, sz); ps.rotation.y = Math.atan2(-st.nx, -st.nz); scene.add(ps);
+    const ps2 = ps.clone(); ps2.rotation.y += Math.PI; scene.add(ps2);
+    landmarks['Blue Bus · ' + st.name] = { x: sx, z: sz, minor: true };
+  }
+  for (const st of stops) { if (st.sx === undefined) continue; const dst = stops[st.to]; if (dst.sx === undefined) continue;
+    interactables.push({ x: st.sx, z: st.sz, r: 5, label: 'Ride the Blue Bus to ' + dst.name, act: () => { act('blue_bus'); fade(() => { teleport(dst.sx + dst.nx * 2, dst.sz + dst.nz * 2); toast('The Blue Bus drops you at ' + dst.name + '. ' + (dst.to === 0 ? 'Duderstadt, the Wave Field and Lurie Tower are close by.' : 'Back in the middle of it all.'), 5); }); } }); }
+}
+function buildZingermans() { // the deli in Kerrytown: brick corner building and a line out the door
+  const a = Object.entries(BIZ_AT).find(([k]) => /^Zingerman's Deli$/.test(k)); if (!a) return; const at = a[1];
+  const g = featuredFront(at, 'Deli', 0xffe2b0);
+  for (let i = 0; i < 9; i++) { const p = makePerson(randomLook(2200 + i)); p.position.set(2.6 + i * 0.75, 0, 1.2 + Math.sin(i) * 0.15); p.rotation.y = -Math.PI / 2; g.add(p); }
+  const ch = textPanel(1.6, 0.9, 'Reubens!', '#1d1d1d', '#f4f1e6', '600 40px Georgia, serif'); ch.position.set(-2.6, 0.75, 0.9); g.add(ch);
+  landmarks["Zingerman's Deli"] = { x: at.px + at.nx * 3, z: at.pz + at.nz * 3, biz: true };
+}
 function buildFeatured() {
+  try { buildBuses(); } catch (e) { console.warn(e); }
+  try { buildZingermans(); } catch (e) { console.warn(e); }
   try { buildDailyBoxes(); } catch (e) { console.warn(e); }
   { const e = frontEdge('Angell Hall', -1, 0, 12); if (e) interactables.push({ x: e.px + e.nx * 5.5, z: e.pz + e.nz * 5.5 + 9, r: 2.6, label: 'Play Fishbowl trivia', act: openTrivia }); }
   try { buildDorms(); } catch (e) { console.warn(e); }
