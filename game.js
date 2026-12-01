@@ -1551,7 +1551,7 @@ function animatePerson(p, speed, dt, mode, k) {
   R(u.body, 'x', P.lean + P.pitch); R(u.body, 'z', P.roll); R(u.head, 'x', P.head || 0);
   u.baseY += (P.dy - u.baseY) * f; u.body.position.y = u.baseY;
   // keep the feet on the ground whatever the pose (no sinking into the turf)
-  if (u.feet && mode !== 'down' && mode !== 'sled' && mode !== 'bike' && mode !== 'climb' && mode !== 'air') {
+  if (u.feet && !u.noIK && mode !== 'down' && mode !== 'sled' && mode !== 'bike' && mode !== 'climb' && mode !== 'air') {
     p.updateMatrixWorld(true); const gy = p.getWorldPosition(_fv).y; let lo = 1e9;
     for (const ft of u.feet) lo = Math.min(lo, ft.getWorldPosition(_fv).y - 0.045 - gy);
     const corr = mode === 'celebrate' ? Math.max(0, -lo) : -lo;
@@ -1630,8 +1630,8 @@ const yardZ = y => 45.72 - y * 0.9144;
 const dirOf = team => team === 'M' ? -1 : 1;
 let play = null;
 function buildPlayers() {
-  MNUMS.forEach((n, i) => { const m = makePerson({ coat: NAVY, pants: MAIZE, sock: NAVY, skin: [0x8d5a3b, 0x6e4630, 0xc68a62, 0x5a3a28][i % 4], helmet: NAVY, wings: MAIZE, stripe: NAVY, glove: i % 2 ? MAIZE : NAVY, number: n, numColor: '#ffcb05' }); players.push({ mesh: m, team: 'M', i, pos: new THREE.Vector2(0, 0), home: new THREE.Vector2() }); fieldGrp.add(m); });
-  ONUMS.forEach((n, i) => { const m = makePerson({ coat: 0xffffff, pants: 0xb8c0c6, sock: 0xffffff, skin: [0x6e4630, 0x8d5a3b, 0xc68a62, 0x5a3a28][i % 4], helmet: 0xb8c0c6, stripe: SCARLET, glove: SCARLET, number: n, numColor: '#bb0000' }); players.push({ mesh: m, team: 'O', i, pos: new THREE.Vector2(0, 0), home: new THREE.Vector2() }); fieldGrp.add(m); });
+  MNUMS.forEach((n, i) => { const m = makePerson({ coat: NAVY, pants: MAIZE, sock: NAVY, skin: [0x8d5a3b, 0x6e4630, 0xc68a62, 0x5a3a28][i % 4], helmet: NAVY, wings: MAIZE, stripe: NAVY, glove: i % 2 ? MAIZE : NAVY, number: n, numColor: '#ffcb05' }); m.userData.noIK = true; players.push({ mesh: m, team: 'M', i, pos: new THREE.Vector2(0, 0), home: new THREE.Vector2() }); fieldGrp.add(m); });
+  ONUMS.forEach((n, i) => { const m = makePerson({ coat: 0xffffff, pants: 0xb8c0c6, sock: 0xffffff, skin: [0x6e4630, 0x8d5a3b, 0xc68a62, 0x5a3a28][i % 4], helmet: 0xb8c0c6, stripe: SCARLET, glove: SCARLET, number: n, numColor: '#bb0000' }); m.userData.noIK = true; players.push({ mesh: m, team: 'O', i, pos: new THREE.Vector2(0, 0), home: new THREE.Vector2() }); fieldGrp.add(m); });
   for (let i = 0; i < 3; i++) { const r = makePerson({ coat: 0xdddddd, pants: 0x111111, skin: 0xd8a47f, mitten: 0x111111, hair: 0x222222, hairStyle: 'short', hat: 'none' }); const stripes = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.6, 0.28), new THREE.MeshLambertMaterial({ map: canvasTex(16, 16, g => { for (let x = 0; x < 16; x += 4) { g.fillStyle = '#111'; g.fillRect(x, 0, 2, 16); g.fillStyle = '#fff'; g.fillRect(x + 2, 0, 2, 16); } }) })); stripes.position.y = 1.21; r.userData.body.add(stripes); players.push({ mesh: r, team: 'R', i, pos: new THREE.Vector2(), home: new THREE.Vector2() }); fieldGrp.add(r); }
   ball = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshLambertMaterial({ color: 0x7a3e1d })); ball.scale.set(1, 1, 1.7); fieldGrp.add(ball);
   flag = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, 0.25), new THREE.MeshBasicMaterial({ color: 0xffd400 })); flag.visible = false; fieldGrp.add(flag);
@@ -1665,7 +1665,7 @@ function setupPlay(i, snapNow) {
   else if (p.t === 'to' || p.t === 'pen') { off.forEach(pl => pl.home.set(pl.pos.x * 0.6, zL - d * (6 + (pl.i % 4)))); def.forEach(pl => pl.home.set(pl.pos.x * 0.6, zL + d * (7 + (pl.i % 4)))); }
   else { place(off, OFF_SLOTS, null, 1); place(def, DEF_SLOTS, defOrder, 1); }
   const refs = team('R'); refs[0].home.set(-26, zL); refs[1].home.set(26, zL); refs[2].home.set(0, zL + d * 12);
-  if (snapNow) players.forEach(pl => pl.pos.copy(pl.home));
+  if (snapNow) { players.forEach(pl => { pl.pos.copy(pl.home); pl.face = pl.team === 'R' ? pl.face : (pl.team === p.o ? (play.d < 0 ? Math.PI : 0) : (play.d < 0 ? 0 : Math.PI)); }); if (p.t !== 'to' && p.t !== 'pen') play.t = PRE - 1.8; }
   players.forEach(pl => { pl.downT = 0; pl.emoteT = 0; pl.walkTo = null; if (snapNow && pl.vel) pl.vel.set(0, 0); });
   flag.visible = false;
 }
@@ -1732,7 +1732,7 @@ function updateGame(dt) {
         play.flight = Math.max(0.8, play.fromV.distanceTo(play.toV) / 21);
       }
       if (!play.thrown) { ball.position.set(qb.pos.x, k > 1.6 ? 2.0 : 1.3, qb.pos.y); if (k > 1.5) { qb.pose = 'throw'; qb.poseK = clamp((k - 1.6) / 0.7, 0, 1); qb.lookAt = Math.atan2(play.catchP.x - qb.pos.x, play.catchP.y - qb.pos.y); } }
-      else if (play.tt < 0.35) { qb.pose = 'throw'; qb.poseK = 1; }
+      else if ((play.hold = (play.hold || 0) + dt) < 0.35) { qb.pose = 'throw'; qb.poseK = 1; } // follow-through, then the ball flies
       else if (!play.caught) {
         play.tt += dt; const f = Math.min(1, play.tt / play.flight); arc(play.fromV, play.toV, f, Math.min(9, play.flight * 3.5));
         if (f >= 1 && T !== 'inc') { play.caught = true; play.carrier = T === 'int' ? play.picker : tg; if (T === 'int') { bigMsg(play.big, 6); flashCrowd(play.cheer); } }
@@ -1782,8 +1782,10 @@ function updateGame(dt) {
       if (reached || (T === 'ko' && play.tb && play.caught)) { play.done = true; resolve(); }
     }
   } 
+  // safety net: never let a play hang (players standing around) if its end condition is missed
+  if (!play.done && play.t > play.dur + 3) { play.done = true; resolve(); }
   // move on quickly once the whistle blows (keeps the action flowing, especially when fast-forwarding)
-  if (play.done && (t >= play.dur || play.doneT >= (play.T === 'to' || play.T === 'pen' ? 1.6 : play.T === 'int' ? 5 : play.T === 'fg' || play.T === 'xp' ? 3.6 : 3))) { if (game.i + 1 < Q4.length) setupPlay(game.i + 1); }
+  if (play.done && (t >= play.dur || play.doneT >= (play.T === 'to' || play.T === 'pen' ? 1.4 : play.T === 'int' ? 3.5 : play.T === 'fg' || play.T === 'xp' ? 2.8 : 2.2))) { if (game.i + 1 < Q4.length) setupPlay(game.i + 1, true); }
   placePlayers(dt);
 }
 function placePlayers(dt) {
@@ -3761,7 +3763,7 @@ async function boot() {
     await step(1, '');
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
@@ -3778,7 +3780,10 @@ function frame() {
   if (!D || !me.mesh) { renderer.render(scene, camera); return; }
   sky.position.copy(camera.position);
   if (cube) { cube.rotation.set(Math.atan(Math.SQRT1_2), cube.rotation.y + cubeSpin * dt, Math.PI / 4, 'YXZ'); cubeSpin *= Math.exp(-dt * 0.6); cube.rotation.order = 'YXZ'; }
-  { const n = game.speed || 1; for (let i = 0; i < n; i++) updateGame(dt); }
+  { const here = state !== 'play' || Math.hypot(me.pos.x - ST.x, me.pos.z - ST.z) < 300;
+    if (state === 'play' && here && !game.here) { if (!game.seen && game.final <= 0) { game.seen = true; restartQuarter(); } else if (game.final <= 0) setupPlay(game.i, true); }
+    if (state === 'play') game.here = here;
+    if (here) { const n = game.speed || 1; for (let i = 0; i < n; i++) updateGame(dt); } }
   if (crowdCheer > 0) crowdCheer = Math.max(0, crowdCheer - dt);
   for (const m of crowdMats) if (m.userData.sh) { m.userData.sh.uniforms.uTime.value = t; m.userData.sh.uniforms.uCheer.value = Math.min(1, crowdCheer); }
   if ((clockTick -= dt) < 0) { clockTick = 0.5; drawBoard(); }
