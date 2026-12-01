@@ -2493,11 +2493,39 @@ function buildNickels() { // Nickels Arcade (1918) on State St: cream terracotta
   const corn = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.6, 1.1), trimM); corn.position.set(0, H + 0.3, 0.5); g.add(corn);
   landmarks['Nickels Arcade'] = { x: e.px + e.nx * 6 + tx * a0, z: e.pz + e.nz * 6 + tz * a0 }; FRONTS['Nickels Arcade'] = e;
 }
+function loggia(e, o) { // three open arches between flat pilasters, name in the frieze, broad steps (Clements Library, from photo)
+  const g = wallFrame(e), L = c => new THREE.MeshLambertMaterial({ color: c }), stone = L(o.col), dark = new THREE.MeshLambertMaterial({ color: 0x2a2e33, emissive: 0x1a120a });
+  const W = o.w, H = o.h, D2 = 2.4, n = 3, aw = W / (n + 0.9), ah = H * 0.62;
+  for (let i = 0; i < 5; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(W + 3 - i * 0.6, 0.2, D2 + 3 - i * 0.6), stone); st.position.set(0, 0.1 + i * 0.2, (D2 + 3 - i * 0.6) / 2); g.add(st); }
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(W, ah), dark); back.position.set(0, 1 + ah / 2, 0.05); g.add(back);
+  for (let i = 0; i < 3; i++) { const x = (i - 1) * aw * 1.05; const d = new THREE.Mesh(new THREE.PlaneGeometry(aw * 0.45, 2.8), glowMat(0xffdcae)); d.position.set(x, 2.4, 0.07); g.add(d); }
+  const xs = [-W / 2, -aw * 0.525 - aw / 2 + aw * 0.5 - aw * 0.525, 0, 0, W / 2];
+  const pil = x => { const pm = new THREE.Mesh(new THREE.BoxGeometry(0.9, H - 1, D2), stone); pm.position.set(x, 1 + (H - 1) / 2, D2 / 2); g.add(pm); };
+  for (let i = 0; i <= 3; i++) pil((i - 1.5) * aw * 1.05);
+  for (let i = 0; i < 3; i++) { const x = (i - 1) * aw * 1.05; const sp = new THREE.Mesh(new THREE.BoxGeometry(aw * 1.05 - 0.9, H - 1 - ah, D2), stone); sp.position.set(x, 1 + ah + (H - 1 - ah) / 2, D2 / 2); g.add(sp);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(aw * 0.45, aw * 0.55, 20, 1, 0, Math.PI), stone); ring.position.set(x, 1 + ah - aw * 0.5, D2 + 0.01); g.add(ring);
+    const sh = new THREE.Shape(); const r = aw * 0.5; sh.moveTo(-r, 0); sh.lineTo(-r, r); sh.lineTo(r, r); sh.lineTo(r, 0); sh.absarc(0, 0, r, 0, Math.PI, false); const sm = new THREE.Mesh(new THREE.ShapeGeometry(sh, 16), stone); sm.position.set(x, 1 + ah - r, D2 + 0.005); g.add(sm); }
+  const ent = new THREE.Mesh(new THREE.BoxGeometry(W + 0.8, 1.2, D2 + 0.3), stone); ent.position.set(0, H + 0.6, D2 / 2); g.add(ent);
+  if (o.text) { const t = textPanel(Math.min(W * 0.9, o.text.length * 0.6), 0.7, o.text, '#' + new THREE.Color(o.col).getHexString(), '#5a5446', '600 44px Georgia, serif'); t.position.set(0, H + 0.6, D2 + 0.16); g.add(t); }
+  return g;
+}
+function buildStadiumM() { // the granite block M sculpture outside the Big House's main gate, under the big M sign
+  let at = null; for (let a = -0.9; a < 0.9 && !at; a += 0.15) for (let r = 150; r < 200; r += 8) { const x = ST.x + Math.sin(Math.PI * 0.75 + a) * r, z = ST.z + Math.cos(Math.PI * 0.75 + a) * r; if (!insideSolid(x, z, 6) && !insideSolid(x + 6, z + 6, 3) && !insideSolid(x - 6, z - 6, 3)) { at = { x, z }; break; } }
+  if (!at) return; const g = new THREE.Group(), gran = new THREE.MeshLambertMaterial({ color: 0x3f4550 });
+  const M = blockM(5, 1.4, 0x3f4550, null); M.rotation.x = -Math.PI / 2 + 0.35; M.position.set(0, 1.1, 0); g.add(M);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(7, 0.6, 4.5), new THREE.MeshLambertMaterial({ color: 0x8a8580 })); base.position.y = 0.3; g.add(base);
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), new THREE.MeshLambertMaterial({ color: 0x2a2f36 })); post.position.set(-4.5, 3.5, -3); g.add(post);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.4, 0.5), new THREE.MeshLambertMaterial({ color: 0x00274c })); sign.position.set(-4.5, 7.5, -3); g.add(sign);
+  for (const sd of [1, -1]) { const m2 = blockM(2.4, 0.06, MAIZE, null); m2.position.set(-4.5, 7.5, -3 + sd * 0.29); if (sd < 0) m2.rotation.y = Math.PI; g.add(m2); }
+  g.position.set(at.x, stadiumH(at.x, at.z), at.z); g.rotation.y = Math.atan2(ST.x - at.x, ST.z - at.z) + Math.PI; scene.add(g);
+  addSolid({ f: [at.x - 3.5, at.z - 2.3, at.x + 3.5, at.z - 2.3, at.x + 3.5, at.z + 2.3, at.x - 3.5, at.z + 2.3], top: 0.6, mh: 0, name: 'Block M', kind: 9 });
+  interactables.push({ x: at.x, z: at.z, r: 6, label: 'Take a photo at the Block M', act: () => { me.danceT = 2.5; toast('Click. Every Michigan student has this exact photo. Go Blue!', 4); act('block_m_photo'); } });
+  landmarks['Stadium Block M'] = { x: at.x + 5, z: at.z + 5 };
+}
 function buildLandmarkFronts() { // signature fronts of the big central-campus buildings, from photos
   const F = [
     ['Angell Hall', -1, 0, { n: 8, h: 15, w: 34, r: 0.75, col: 0xe1d8c5, text: 'ANGELL HALL', depth: 3.4, arches: 0 }], // eight giant Doric columns on State Street
     ['University of Michigan Museum of Art', -1, 0, { n: 4, h: 10, w: 13, r: 0.45, col: 0xe6ded0, text: 'ALUMNI MEMORIAL HALL', depth: 2.4 }],
-    ['William L. Clements Library', 0, -1, { n: 4, h: 8, w: 14, r: 0.42, col: 0xe8e0cf, text: 'WILLIAM L. CLEMENTS LIBRARY', depth: 2.6, arches: 3 }], // three-arched loggia
     ['Rackham School of Graduate Studies', 0, 1, { n: 6, h: 9, w: 18, r: 0.45, col: 0xe0d8c6, text: 'HORACE H. RACKHAM', depth: 2, door: 0x6a5232 }],
   ];
   const done = [];
@@ -2511,6 +2539,7 @@ function buildLandmarkFronts() { // signature fronts of the big central-campus b
     ['Michigan League', 0, 1, { w: 10, extra: 2, text: 'MICHIGAN LEAGUE', cols: 3, name: 'Michigan League' }],
   ];
   for (const [name, dx, dz, o] of T) { try { const e = frontEdge(name, dx, dz, 12); if (!e) continue; towerBay(e, o); FRONTS[name] = e; done.push(name); } catch (err) { console.warn(name, err); } }
+  try { const e = frontEdge('William L. Clements Library', 0, -1, 12); if (e) { loggia(e, { w: 15, h: 9, col: 0xe3dac6, text: 'WILLIAM L. CLEMENTS LIBRARY' }); FRONTS['William L. Clements Library'] = e; done.push('Clements'); } } catch (err) { console.warn(err); }
   for (const [name, dx, dz, o] of S) { try { const e = frontEdge(name, dx, dz, 12); if (!e) continue; screenFront(e, o); FRONTS[name] = e; done.push(name); } catch (err) { console.warn(name, err); } }
   console.log('landmark fronts', done.length, done.join(', '));
 }
@@ -2698,6 +2727,7 @@ function buildFeatured() {
   try { buildDorms(); } catch (e) { console.warn(e); }
   try { buildLandmarkFronts(); } catch (e) { console.warn(e); }
   try { buildNickels(); } catch (e) { console.warn(e); }
+  try { buildStadiumM(); } catch (e) { console.warn(e); }
   try { buildRoss(); } catch (e) { console.warn(e); }
   try { buildCharleys(); } catch (e) { console.warn(e); }
   try { buildStateTheatreInside(); } catch (e) { console.warn(e); }
