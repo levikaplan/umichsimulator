@@ -3128,7 +3128,7 @@ function buildFratParty() { // a Greek Row house on a game-day Saturday: dance f
     const luca = makePerson({ build: 'classic', skin: 0xf3d2b8, hairStyle: 'short', hair: 0x6b4428, coat: 0x7a1f2b, pants: 0x1e1e22, hat: 'none', scarf: false, name: 'Luca' }); luca.position.set(lx, 0, lz); luca.rotation.y = Math.atan2(at.nx, at.nz); scene.add(luca); LUCA.mesh = luca; }
   LUCA.room = r;
   interactables.push({ x: doorAt.x, z: doorAt.z, r: 3.2, label: PIKE ? 'Talk to Luca at the Pike door' : 'Go into the party at ' + house, act: () => PIKE ? lucaChoice() : enterRoom(r) });
-  landmarks['Greek Row party'] = { x: doorAt.x + at.nx * 1.2, z: doorAt.z + at.nz * 1.2, label: PIKE ? 'Pike party' : undefined };
+  landmarks['Greek Row party'] = { x: doorAt.x + at.nx * 1.2, z: doorAt.z + at.nz * 1.2, label: 'Frat party' };
   // a keg and a beer pong table
   const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 14), new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.8, roughness: 0.3 })); keg.position.set(-W / 2 + 0.9, 0.3 + 0.3, -4.5); g.add(keg);
   const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.4, 0.3, 14), lam(0x2a5aa8)); tub.position.set(-W / 2 + 0.9, 0.15, -4.5); g.add(tub); boxSolid(r, -W / 2 + 0.4, -5, -W / 2 + 1.4, -4, 0.9);
