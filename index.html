@@ -125,7 +125,16 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 #tView{right:calc(186px + var(--sr));bottom:calc(24px + var(--sb));width:52px;height:52px;font-size:11px}
 @media (max-height:500px){ #title h1{font-size:40px} #title p.tag{display:none} .menu{gap:7px} .btn{padding:10px 16px;font-size:16px} #title{align-items:center} }
 @media (max-width:640px), (max-height:500px){ #mini{width:140px;height:140px} #pbtn{right:calc(164px + var(--sr))} #clock{top:calc(162px + var(--st));font-size:10px} #loc{max-width:46vw} }
+  .sndrow{display:flex;gap:8px}.sndrow .btn{flex:1;font-size:13px;padding-left:6px;padding-right:6px}.btn.tog.on{background:#ffcb05;color:#00274c}
 </style>
+<script>
+/* PostHog analytics (US cloud). Skipped for local/automated runs so tests don't count as players. */
+!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset identify alias people.set set_config".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname)) {
+  posthog.init('phc_qZMAs6X2y2i5ijfzUt9zRHTfCpiQYCgqU4tW4fHzZfHY', { api_host: 'https://us.i.posthog.com', person_profiles: 'identified_only', autocapture: false, capture_pageview: true, capture_pageleave: true, disable_session_recording: true });
+  posthog.register({ touch: matchMedia('(pointer: coarse)').matches, site: location.hostname });
+}
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body>
@@ -142,6 +151,7 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
       <button class="btn primary" id="bPlay">Play</button>
       <button class="btn" id="bCustom">Customize character</button>
       <button class="btn" id="bHow">How to play</button>
+      <div class="sndrow"><button class="btn tog" id="tSound">🔇 Sound: Off</button><button class="btn tog" id="tMusic">🔇 Music: Off</button></div>
     </div>
   </div>
 </div>
@@ -208,7 +218,8 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
     <button class="btn" id="pMap">Campus map</button>
     <button class="btn" id="pCustom">Customize character</button>
     <button class="btn" id="pQuality">Graphics: High</button>
-    <button class="btn" id="pMusic">Holiday music: On</button>
+    <button class="btn" id="pSound">Sound: Off</button>
+    <button class="btn" id="pMusic">Holiday music: Off</button>
     <button class="btn" id="pTitle">Main menu</button>
   </div>
   <div class="lab">Controls</div>
