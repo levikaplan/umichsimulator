@@ -159,13 +159,21 @@ input[type=text]{width:100%;padding:10px 12px;border-radius:4px;border:1px solid
 @keyframes ngIn{from{opacity:0;transform:translate(-50%,-44%)}to{opacity:1;transform:translate(-50%,-50%)}}
 .ngBadge{display:inline-block;background:#e0523a;color:#fff;font:700 13px Oswald,Impact,sans-serif;letter-spacing:.12em;padding:3px 9px;border-radius:4px;margin-bottom:8px;animation:ngPulse 1.4s ease-in-out infinite}
 @keyframes ngPulse{50%{transform:scale(1.08)}}
-#swingPad{position:absolute;right:calc(18px + var(--sr));top:calc(236px + var(--st));width:190px;background:rgba(0,26,52,.72);border:2px solid rgba(255,203,5,.7);border-radius:10px;pointer-events:auto;touch-action:none;user-select:none;z-index:7;cursor:crosshair;padding:6px 6px 4px}
-#swingPad canvas{display:block;width:100%;height:250px}
+#swingPad{position:absolute;right:calc(18px + var(--sr));top:calc(236px + var(--st));width:250px;background:rgba(0,26,52,.72);border:2px solid rgba(255,203,5,.7);border-radius:10px;pointer-events:auto;touch-action:none;user-select:none;z-index:7;cursor:crosshair;padding:6px 6px 4px}
+#swingPad canvas{display:block;width:100%;height:min(340px,calc(100vh - 300px))}
 body.golfing #cash,body.golfing #clock{display:none}
 .spT{font:700 13px Oswald,Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--maize);text-align:center}
 .spL{font-size:10px;color:#fff;opacity:.85;text-align:center;line-height:1.5}.spL i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
-@media (max-width:640px){#swingPad{width:140px;top:auto;bottom:calc(330px + var(--sb))}#swingPad canvas{height:180px}}
+@media (max-width:640px){#swingPad{width:170px;top:auto;bottom:calc(330px + var(--sb))}#swingPad canvas{height:220px}}
 @media (max-height:560px){#swingPad canvas{height:160px}}
+#gDist{font-size:12px;color:var(--maize);font-weight:600;min-height:0}#gLast{font-size:12px;opacity:.85;margin-bottom:4px}
+#holeMap{position:fixed;left:calc(14px + var(--sl));top:calc(96px + var(--st));z-index:8;width:min(248px,calc(100vw - 28px));background:rgba(0,26,52,.92);border-top:4px solid var(--maize);border-radius:8px;padding:8px;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.hmHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.hmHead b{font:700 15px Oswald,Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--maize)}
+.hmHead button,.hmBtns button{border:0;cursor:pointer;border-radius:5px;background:rgba(255,255,255,.15);color:#fff;font:600 13px "Work Sans",sans-serif;padding:5px 10px}
+#hmCanvas{display:block;width:100%;height:min(440px,calc(100vh - 200px));border-radius:4px;cursor:crosshair;touch-action:none}
+#hmInfo{font-size:12px;margin-top:6px;line-height:1.4;color:var(--maize);font-weight:600}
+.hmBtns{display:flex;align-items:center;justify-content:space-between;margin-top:6px;font-size:11px;opacity:.95}#hmAim{background:var(--maize)!important;color:var(--navy)!important}#hmAim:disabled{opacity:.4}
+@media (max-width:640px){#holeMap{top:calc(64px + var(--st));width:190px}#hmCanvas{height:240px}}
 #golfPick{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:#fff}
 #golfPick select{font:15px "Work Sans",sans-serif;padding:7px 9px;border-radius:4px;margin-left:6px;max-width:100%}
 #golfCard{left:50%;top:50%;transform:translate(-50%,-50%);width:min(920px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;color:#fff}
@@ -174,7 +182,8 @@ body.golfing #cash,body.golfing #clock{display:none}
 #gcTable tr.hd td{background:#00274c;color:var(--maize);font-weight:700}#gcTable td.sum{background:rgba(255,255,255,.08);font-weight:700}
 #gcTable td.u{background:#c0392b;color:#fff;border-radius:50%}#gcTable td.o{background:rgba(255,255,255,.22)}#gcTable td.e{color:#fff}
 #golfCard .menu{flex-direction:row;max-width:none;margin-top:12px}
-body.golfing #keybar{display:none!important}
+#golfCard.after #gcNext{font-size:22px;padding:16px 22px;flex:1;animation:ngPulse 1.4s ease-in-out infinite}
+body.golfing #keybar,body.golfing #mwrap{display:none!important}
 @media (max-width:640px){#golfUI{bottom:calc(150px + var(--sb))}}
 @media (max-width:640px){#roomActs{top:auto;bottom:calc(220px + var(--sb));flex-direction:column}#roomActs button{font-size:13px;padding:8px 12px}#shootUI{bottom:calc(150px + var(--sb))}}
 @media (max-width:640px){#leaveBtn{top:auto;bottom:calc(170px + var(--sb));font-size:13px;padding:9px 14px}}
@@ -246,11 +255,10 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
     <div class="shRow"><span>Power</span><div class="shBar"><i id="shPowZ"></i><b id="shPowM"></b></div></div>
     <div class="shBtns"><button id="shL">◀</button><button id="shGo">Shoot (E / Space)</button><button id="shR">▶</button><button id="shQuit">Done (Q)</button></div>
     <div class="shTip">A/D or ◀ ▶ to aim at the hoop · shoot when the power is in the green</div></div>
-  <div id="golfUI" class="hide"><div id="gTop"></div><div id="gMid"></div>
+  <div id="golfUI" class="hide"><div id="gTop"></div><div id="gMid"></div><div id="gDist"></div><div id="gLast"></div>
     <div class="shRow"><span>Club</span><button id="gUp" title="Longer club (W)">▲</button><b id="gClub"></b><button id="gDn" title="Shorter club (S)">▼</button></div>
-    <div class="shRow"><span>Power</span><div class="shBar"><i id="gPowM"></i><b id="gNeed"></b></div></div>
-    <div class="shBtns"><button id="gL">◀</button><button id="gSwing">Swing (Space)</button><button id="gR">▶</button><button id="gCardB">Card (C)</button><button id="gQuit">Quit</button></div>
-    <div class="shTip">Swing with the mouse on the pad at right (or Space, Space) · A/D aim · W/S club · Q step away</div></div>
+    <div class="shBtns"><button id="gL">◀</button><button id="gR">▶</button><button id="gReAim" title="Aim back at the target">Re-aim</button><button id="gMapB">Hole map (X)</button><button id="gCardB">Card (C)</button><button id="gQuit">Quit</button></div>
+    <div class="shTip">Swing on the pad at right: press, pull down, push up through the ball · A/D or ◀ ▶ aim · W/S club · X hole map · Q step away</div></div>
   <div id="swingPad" class="hide"><div class="spT">Mouse swing</div><canvas></canvas><div class="spL"><i style="background:#4aa8ff"></i>in-to-out = draw <i style="background:#ff8a3d"></i>out-to-in = fade</div></div>
   <div id="dash" class="hide"></div>
   <div id="toast"></div>
@@ -307,11 +315,12 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
 <div id="golfPick" class="panel hide"><h2>⛳ U-M Golf Course</h2><p style="margin:0 0 10px;line-height:1.45">Alister MacKenzie's 1931 course next to the Big House: all 18 real holes, par 71, 6,673 yards from the blue tees. The grounds crew cleared the snow for you.</p>
   <p style="margin:0 0 12px"><label>Start on <select id="gStartHole"></select></label></p>
   <div class="menu"><button class="btn primary" id="gCart">Take a cart</button><button class="btn" id="gWalk">Walk and carry your bag</button><button class="btn" id="gPickNo">Not now</button></div></div>
-<div id="golfCard" class="panel hide"><h2>Scorecard · U-M Golf Course</h2><div class="gcWrap"><table id="gcTable"></table></div>
+<div id="golfCard" class="panel hide"><h2 id="gcHead">Scorecard · U-M Golf Course</h2><div class="gcWrap"><table id="gcTable"></table></div>
   <div class="menu"><button class="btn primary" id="gcNext">Next hole ⟶</button><button class="btn" id="gcClose">Close</button></div></div>
 <div id="newGolf" class="panel hide"><div class="ngBadge">NEW!</div><h2>⛳ The U-M Golf Course is open</h2>
   <p style="margin:0 0 14px;line-height:1.45">All 18 real holes of the MacKenzie course next to the Big House, cleared of snow. Take a cart or walk, pick from 14 clubs, aim and swing, putt out and keep your scorecard.</p>
   <div class="menu"><button class="btn primary" id="ngGo">⛳ Play golf now</button><button class="btn" id="ngLater">Maybe later</button></div></div>
+<div id="holeMap" class="hide"><div class="hmHead"><b id="hmTitle"></b><button id="hmClose" title="Close (X)">✕</button></div><canvas id="hmCanvas"></canvas><div id="hmInfo"></div><div class="hmBtns"><span>Tap the map to measure</span><button id="hmAim" disabled>Aim here</button></div></div>
 <div id="fader"></div>
 <div id="pause" class="panel hide">
   <h2>Paused</h2>
@@ -357,6 +366,6 @@ if (!navigator.webdriver && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostn
   <div id="maphover" class="hide"></div>
 </div>
 
-<script type="module" src="game.js?v=34"></script>
+<script type="module" src="game.js?v=35"></script>
 </body>
 </html>

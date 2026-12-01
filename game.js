@@ -23,7 +23,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const C = h => new THREE.Color(h);
 
 // World bounds (local metres, origin at the Diag, +x east, +z south)
-const WB = { x0: -1550, x1: 3150, z0: -3206, z1: 2660 };
+const WB = { x0: -1550, x1: 3150, z0: -3206, z1: 2800 };
 const MAIZE = 0xffcb05, NAVY = 0x00274c, SCARLET = 0xbb0000, OSU_GRAY = 0x9aa4aa;
 
 // ---------------------------------------------------------------------
@@ -209,9 +209,22 @@ function courseH(x, z) { // gentle rolling turf: flat at the course edge and aro
   const f = GD.courseF, n = f.length / 2; let e = 1e9;
   for (let i = 0, j = n - 1; i < n; j = i++) e = Math.min(e, segDist(f[2 * j], f[2 * j + 1], f[2 * i], f[2 * i + 1], x, z));
   for (const p of GD.flatP) e = Math.min(e, Math.hypot(x - p[0], z - p[1]) - p[2]);
-  if (e <= 0) return 0; const k = Math.min(1, e / 45), fall = k * k * (3 - 2 * k);
-  return fall * (1.3 + 0.55 * Math.sin(x * 0.013 + 1.1) + 0.45 * Math.sin(z * 0.011 + 0.4) + 0.3 * Math.sin((x + z) * 0.007 + 2.3) + 0.12 * Math.sin(x * 0.041) * Math.sin(z * 0.037));
+  if (e <= 0) return 0; const k = Math.min(1, e / 10), fall = k * k * (3 - 2 * k);
+  return fall * demH(x, z) + 0.02;
 }
+function demH(x, z) { // metres above the lowest point of the course, bilinear from the 4 m LiDAR grid
+  const m = GD.dem; if (!m || !m.a) return 0; const o = m.r / 4;
+  let gx = (x - m.x0 - o) / m.r, gz = (z - m.z0 - o) / m.r; gx = Math.max(0, Math.min(m.w - 1.001, gx)); gz = Math.max(0, Math.min(m.h - 1.001, gz));
+  const i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j, A = m.a, w = m.w;
+  return ((A[j * w + i] * (1 - fx) + A[j * w + i + 1] * fx) * (1 - fz) + (A[(j + 1) * w + i] * (1 - fx) + A[(j + 1) * w + i + 1] * fx) * fz) / 10;
+}
+function slopeAt(x, z) { const e = 0.5; return [(courseH(x + e, z) - courseH(x - e, z)) / (2 * e), (courseH(x, z + e) - courseH(x, z - e)) / (2 * e)]; }
+function playsLike(d, tx, tz) { return d + (courseH(tx, tz) - courseH(GOLF.ball.x, GOLF.ball.z)) * 0.9; }
+function bounceIn(x, z) { const f = GD.courseF, n = f.length / 2; let best = null, bd = 1e9;
+  for (let i = 0, j = n - 1; i < n; j = i++) { const ax = f[2 * j], az = f[2 * j + 1], bx = f[2 * i], bz = f[2 * i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(qx - x, qz - z); if (d < bd) { bd = d; best = [qx, qz]; } }
+  let ux = best[0] - x, uz = best[1] - z; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L;
+  for (const k of [6, 10, 16, 24]) { const qx = best[0] + ux * k, qz = best[1] + uz * k; if (onCourse(qx, qz) && golfLie(qx, qz) !== 'water') return [qx, qz]; }
+  return [GOLF.prev.x, GOLF.prev.z]; }
 function golfLie(x, z) {
   if (!onCourse(x, z)) return 'ob';
   if (inPoly(GD.waterF, x, z)) return 'water';
@@ -224,6 +237,7 @@ function golfLie(x, z) {
 const flat = list => list.map(p => p.flat());
 async function loadGolf() {
   try { const r = await fetch('golf.json'); if (!r.ok) return; GD = await r.json(); } catch (e) { return; }
+  if (GD.dem) { const m = GD.dem, bin = atob(m.d), a = new Uint16Array(m.w * m.h); for (let i = 0; i < a.length; i++) a[i] = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); m.a = a; m.d = null; }
   GD.courseF = GD.course.flat(); GD.greenF = flat(GD.green); GD.teeF = flat(GD.tee); GD.fairwayF = flat(GD.fairway); GD.bunkerF = flat(GD.bunker); GD.waterF = flat(GD.water);
   GD.flatP = []; for (const b of D.B) { const f = b.slice(6), m = f.length / 2; let cx = 0, cz = 0, r = 0; for (let i = 0; i < m; i++) { cx += f[2 * i]; cz += f[2 * i + 1]; } cx /= m; cz /= m; if (cx < GBB.x0 || cx > GBB.x1 || cz < GBB.z0 || cz > GBB.z1 || !pip(GD.courseF, cx, cz)) continue; for (let i = 0; i < m; i++) r = Math.max(r, Math.hypot(f[2 * i] - cx, f[2 * i + 1] - cz)); GD.flatP.push([cx, cz, r + 6]); }
 }
@@ -258,6 +272,16 @@ function buildGolf() {
   const pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + (GBB.x0 + GBB.x1) / 2, z = pos.getZ(i) + (GBB.z0 + GBB.z1) / 2; pos.setY(i, courseH(x, z) + 0.14); } geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, transparent: false, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   mesh.position.set((GBB.x0 + GBB.x1) / 2, 0, (GBB.z0 + GBB.z1) / 2); mesh.receiveShadow = true; scene.add(mesh);
+  for (let i = 0; i < GD.holes.length; i++) { const g = holeGreen(i); if (!g) continue; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < g.length; k += 2) { x0 = Math.min(x0, g[k]); x1 = Math.max(x1, g[k]); z0 = Math.min(z0, g[k + 1]); z1 = Math.max(z1, g[k + 1]); }
+    x0 -= 3; x1 += 3; z0 -= 3; z1 += 3; const gw = x1 - x0, gh = z1 - z0, PXg = 10, hh2 = GD.holes[i], th = Math.atan2(hh2.pin[0] - hh2.tee[0], hh2.pin[1] - hh2.tee[1]);
+    const gt = canvasTex(Math.ceil(gw * PXg), Math.ceil(gh * PXg), (c, w, hgt) => { const X = x => (x - x0) * PXg, Z = z => (z - z0) * PXg; const path = () => { c.beginPath(); for (let k = 0; k < g.length; k += 2) k ? c.lineTo(X(g[k]), Z(g[k + 1])) : c.moveTo(X(g[k]), Z(g[k + 1])); c.closePath(); };
+      c.clearRect(0, 0, w, hgt); c.lineJoin = 'round'; path(); c.strokeStyle = '#4f8f34'; c.lineWidth = 3.2 * PXg; c.stroke(); c.fillStyle = '#6cb648'; c.fill();
+      c.save(); path(); c.clip(); c.translate(w / 2, hgt / 2); c.rotate(-th); for (let k = -w * 2; k < w * 2; k += 3 * PXg) { c.fillStyle = (k / (3 * PXg)) % 2 ? 'rgba(255,255,255,.075)' : 'rgba(0,40,0,.06)'; c.fillRect(-w * 2, k, w * 4, 3 * PXg); } c.setTransform(1, 0, 0, 1, 0, 0);
+      for (let k = 0; k < 2500; k++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(20,60,10,.07)' : 'rgba(200,255,160,.06)'; c.fillRect(Math.random() * w, Math.random() * hgt, 2, 2); } c.restore();
+      path(); c.strokeStyle = 'rgba(30,70,20,.5)'; c.lineWidth = 1.2; c.stroke(); });
+    gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
+    const gg = new THREE.PlaneGeometry(gw, gh, Math.ceil(gw / 1.5), Math.ceil(gh / 1.5)); gg.rotateX(-Math.PI / 2); const gp = gg.attributes.position; for (let k = 0; k < gp.count; k++) { const x = gp.getX(k) + (x0 + x1) / 2, z = gp.getZ(k) + (z0 + z1) / 2; gp.setY(k, courseH(x, z) + 0.155); } gg.computeVertexNormals();
+    const gm = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: gt, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); gm.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); gm.receiveShadow = true; scene.add(gm); }
   // flags, cups, tee markers and a sign on every tee
   const pole = new THREE.MeshLambertMaterial({ color: 0xf6f6f2 }), blue = new THREE.MeshLambertMaterial({ color: 0x1f4fbf }), cup = new THREE.MeshBasicMaterial({ color: 0x111111 });
   GOLF.flags = [];
@@ -266,7 +290,8 @@ function buildGolf() {
     const fp = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.3, 6), pole); fp.position.set(px, py + 1.15, pz); scene.add(fp);
     const ft = canvasTex(64, 44, (c, w, hh) => { c.fillStyle = '#ffcb05'; c.fillRect(0, 0, w, hh); c.fillStyle = '#00274c'; c.font = '700 30px Oswald, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(h.n), w / 2, hh / 2 + 2); });
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.42), new THREE.MeshLambertMaterial({ map: ft, side: THREE.DoubleSide })); fl.position.set(px + 0.3, py + 2.05, pz); scene.add(fl); GOLF.flags.push(fl);
-    const cp = new THREE.Mesh(new THREE.CircleGeometry(0.09, 14), cup); cp.rotation.x = -Math.PI / 2; cp.position.set(px, py + 0.02, pz); scene.add(cp);
+    const cp = new THREE.Mesh(new THREE.CircleGeometry(0.085, 18), cup); cp.rotation.x = -Math.PI / 2; cp.position.set(px, py + 0.03, pz); scene.add(cp);
+    const cr = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.11, 18), new THREE.MeshBasicMaterial({ color: 0xf4f4f0 })); cr.rotation.x = -Math.PI / 2; cr.position.set(px, py + 0.032, pz); scene.add(cr);
     const [tx, tz] = h.tee, ty = courseH(tx, tz) + 0.14, a = Math.atan2(h.path[1][0] - tx, h.path[1][1] - tz), qx = Math.cos(a), qz = -Math.sin(a);
     for (const sd of [-1, 1]) { const tm = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), blue); tm.position.set(tx + qx * sd * 2.5, ty + 0.1, tz + qz * sd * 2.5); scene.add(tm); }
     const sg = textPanel(1.6, 0.8, `#${h.n} · PAR ${h.par} · ${h.yd}`, '#00274c', '#ffcb05', '700 34px Oswald, Impact, sans-serif'); sg.position.set(tx - qx * 4.5, ty + 1.1, tz - qz * 4.5); sg.rotation.y = a + Math.PI; scene.add(sg);
@@ -279,6 +304,8 @@ function buildGolf() {
   GOLF.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 30, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffcb05, transparent: true, opacity: 0.35, depthWrite: false })); GOLF.beacon.visible = false; scene.add(GOLF.beacon);
   GOLF.aimLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 40 }, () => new THREE.Vector3())), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 1.2, gapSize: 0.8 })); GOLF.aimLine.visible = false; scene.add(GOLF.aimLine);
   GOLF.trail = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(600), 3)), new THREE.LineBasicMaterial({ color: 0xffcb05 })); GOLF.trail.frustumCulled = false; GOLF.trail.visible = false; scene.add(GOLF.trail);
+  { const g = new THREE.Group(); const disc = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.95, 24), new THREE.MeshBasicMaterial({ color: 0xffcb05, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false })); disc.rotation.x = -Math.PI / 2; g.add(disc);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 6), new THREE.MeshBasicMaterial({ color: 0xffcb05 })); post.position.y = 1.5; g.add(post); g.visible = false; scene.add(g); GOLF.landM = g; }
   GOLF.ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffcb05, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false })); GOLF.ring.rotation.x = -Math.PI / 2; GOLF.ring.visible = false; scene.add(GOLF.ring);
   { const c = new THREE.Group(), L = c2 => new THREE.MeshLambertMaterial({ color: c2 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.55, 2.3), L(0xf2f2ee)); body.position.y = 0.6; c.add(body);
@@ -304,22 +331,30 @@ function golfBegin(mode) {
   toast(mode === 'cart' ? 'You grab a cart and a full bag. Fore!' : 'You throw the bag over your shoulder and walk. Old school. Fore!', 4);
 }
 function golfHole(i, first) {
-  const h = GD.holes[i]; GOLF.hole = i; GOLF.s = 0; GOLF.lie = 'tee';
+  const h = GD.holes[i]; GOLF.drive = null; GOLF.walkTo = null; GOLF.hole = i; GOLF.s = 0; GOLF.lie = 'tee'; GOLF.shots = [{ x: h.tee[0], z: h.tee[1], yd: 0, lie: 'tee' }]; GOLF.last = ''; GOLF.measure = null; GOLF.restDone = false; [GOLF.trail, GOLF.landM].forEach(m => m && (m.visible = false));
   const [tx, tz] = h.tee; GOLF.ball.set(tx, courseH(tx, tz) + 0.25, tz); GOLF.prev.copy(GOLF.ball); GOLF.ballM.visible = true;
-  const go = () => { leaveInsideNow(); golfAddress(true); cam.snap = true; };
-  if (first || GOLF.mode === 'cart') fade(go); else { GOLF.phase = 'walk'; toast(`Hole ${h.n}: walk to the tee (follow the yellow beam).`, 3.5); }
+  const go = () => { leaveInsideNow(); golfAddress(true); cam.snap = true; if (!TOUCH || innerWidth > 700) holeMapOpen(true); };
+  GOLF.phase = 'tee'; fade(go); if (!first) setTimeout(() => toast(`Hole ${h.n} · Par ${h.par} · ${h.yd} yds. You're on the tee.`, 3.5), 500);
+}
+function smartAim() {
+  const b = GOLF.ball, h = GD.holes[GOLF.hole]; if (GOLF.club === PUTTER) return golfAim(); const c = CLUBS[GOLF.club], reach = c[1] / YD * (GOLF.lie === 'rough' ? 0.82 : 1) * (1 + c[3] * 0.6), pd = pinDist();
+  if (pd <= reach * 1.05) return golfAim();
+  const P = h.path; let si = 0, bd = 1e9; for (let i = 0; i < P.length - 1; i++) { const d = segDist(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], b.x, b.z); if (d < bd) { bd = d; si = i; } }
+  for (let i = si; i < P.length - 1; i++) { const [ax, az] = P[i], [cx, cz] = P[i + 1], L = Math.hypot(cx - ax, cz - az) || 1; for (let t = 0; t <= L; t += 2) { const x = ax + (cx - ax) * t / L, z = az + (cz - az) * t / L; if (Math.hypot(x - h.pin[0], z - h.pin[1]) >= pd) continue; if (Math.hypot(x - b.x, z - b.z) >= reach) return Math.atan2(x - b.x, z - b.z); } }
+  return golfAim();
 }
 function golfAim() { const [px, pz] = GD.holes[GOLF.hole].pin; return Math.atan2(px - GOLF.ball.x, pz - GOLF.ball.z); }
 function pinDist() { const [px, pz] = GD.holes[GOLF.hole].pin; return Math.hypot(px - GOLF.ball.x, pz - GOLF.ball.z); }
 function autoClub() { if (GOLF.lie === 'green') return PUTTER; const y = pinDist() * YD * (GOLF.lie === 'rough' ? 1.12 : GOLF.lie === 'bunker' ? 1.3 : 1); const top = GOLF.lie === 'tee' ? 0 : 1; for (let k = PUTTER - 1; k >= top; k--) if (CLUBS[k][1] >= y) return k; return top; }
 function golfAddress(snap) {
-  if (!GOLF.on) return; if (GOLF.trail) GOLF.trail.visible = false; SWP.ph = null; GOLF.phase = 'address'; GOLF.lock = true; GOLF.aim = golfAim(); GOLF.club = autoClub(); GOLF.sw = null; GOLF.cam = null; GOLF.hideMe = false; if (GOLF.cart) GOLF.cart.visible = GOLF.mode === 'cart';
+  if (!GOLF.on) return; GOLF.away = false; GOLF.sw = null; SWP.ph = null; GOLF.phase = 'address'; GOLF.lock = true; GOLF.club = autoClub(); GOLF.aim = smartAim(); GOLF.manualAim = false; GOLF.sw = null; GOLF.cam = null; GOLF.hideMe = false; if (GOLF.cart) GOLF.cart.visible = GOLF.mode === 'cart';
   if (GOLF.mode === 'cart') { const a = GOLF.aim, b = GOLF.ball; GOLF.cart.position.set(b.x - Math.cos(a) * 3.2 - Math.sin(a) * 2, courseH(b.x, b.z), b.z + Math.sin(a) * 3.2 - Math.cos(a) * 2); GOLF.cart.rotation.y = a; GOLF.cartDriver.visible = false; }
   golfPlaceMe(); try { if (document.exitPointerLock && locked()) document.exitPointerLock(); } catch (e) {}
 }
-function golfPlaceMe() { const a = GOLF.aim, b = GOLF.ball; me.pos.set(b.x - Math.sin(a) * 0.9, courseH(b.x, b.z), b.z - Math.cos(a) * 0.9); me.vy = 0; me.heading = a; cam.yaw = a + Math.PI; cam.pitch = GOLF.club === PUTTER ? 0.28 : 0.14; cam.dist = GOLF.club === PUTTER ? 4.2 : 6; cam.snap = true; }
-function golfQuit() { GOLF.on = false; GOLF.lock = false; GOLF.phase = 'off'; GOLF.cam = null; GOLF.hideMe = false; [GOLF.ballM, GOLF.aimLine, GOLF.ring, GOLF.beacon, GOLF.cart, GOLF.trail].forEach(m => m && (m.visible = false)); $('#golfUI').classList.add('hide'); $('#golfCard').classList.add('hide'); $('#swingPad').classList.add('hide'); SWP.show = false; SWP.ph = null; }
-function golfStepAway() { if (GOLF.phase !== 'address' || GOLF.sw) return; GOLF.phase = 'walk'; GOLF.lock = false; toast('Walk back to your ball and press E to address it.', 3); }
+function golfPlaceMe() { const a = GOLF.aim, b = GOLF.ball, putt = GOLF.club === PUTTER; me.pos.set(b.x - Math.sin(a) * 0.9, courseH(b.x, b.z), b.z - Math.cos(a) * 0.9); me.vy = 0; me.heading = a; cam.yaw = a + Math.PI;
+  if (putt) { GOLF.hideMe = true; GOLF.cam = new THREE.Vector3(b.x, b.y - 0.15, b.z); cam.pitch = 0.2; cam.dist = Math.min(5.5, 2.4 + pinDist() * 0.12); } else { GOLF.hideMe = false; GOLF.cam = null; cam.pitch = 0.14; cam.dist = 6; } cam.snap = true; }
+function golfQuit() { GOLF.drive = null; GOLF.walkTo = null; GOLF.on = false; GOLF.lock = false; GOLF.phase = 'off'; GOLF.cam = null; GOLF.hideMe = false; [GOLF.ballM, GOLF.aimLine, GOLF.ring, GOLF.beacon, GOLF.cart, GOLF.trail, GOLF.landM].forEach(m => m && (m.visible = false)); $('#golfUI').classList.add('hide'); $('#golfCard').classList.add('hide'); $('#swingPad').classList.add('hide'); holeMapOpen(false); SWP.show = false; SWP.ph = null; }
+function golfStepAway() { if (GOLF.phase !== 'address' || SWP.ph) return; GOLF.phase = 'walk'; GOLF.lock = false; GOLF.away = true; GOLF.hideMe = false; GOLF.cam = null; toast('Stepped away. Walk back to your ball and you’ll be set up to hit.', 3); }
 function golfSwing() {
   if (!GOLF.on || GOLF.phase !== 'address') return;
   if (!GOLF.sw) { GOLF.sw = { t: 0 }; me.emote = 'throw'; return; }
@@ -336,12 +371,22 @@ function golfHit(pw, path) {
     dist = c[1] / YD * pw * lf; apex = dist * c[2]; roll = dist * c[3] * (lie === 'rough' ? 0.6 : 1);
     err = gauss() * c[4] * (mouse ? 0.35 : 1) * (lie === 'rough' ? 1.4 : lie === 'bunker' ? 1.8 : 1) * (pw > 0.97 ? 1.8 : 1) * Math.PI / 180 - 0.25 * pR;
     curve = -0.55 * pR * dist * (0.6 + 0.4 * c[4] / 3.2); }
-  const a = GOLF.aim + err, Rx = -Math.cos(a), Rz = Math.sin(a), land = new THREE.Vector3(b.x + Math.sin(a) * dist + Rx * curve, 0, b.z + Math.cos(a) * dist + Rz * curve); land.y = courseH(land.x, land.z) + 0.25;
+  const a = GOLF.aim + err, Rx = -Math.cos(a), Rz = Math.sin(a);
+  if (!putt) for (let k = 0; k < 2; k++) { const lx = b.x + Math.sin(a) * dist + Rx * curve, lz = b.z + Math.cos(a) * dist + Rz * curve; dist = Math.max(dist * 0.6, dist - (courseH(lx, lz) - courseH(b.x, b.z)) * 0.45); }
+  const land = new THREE.Vector3(b.x + Math.sin(a) * dist + Rx * curve, 0, b.z + Math.cos(a) * dist + Rz * curve); land.y = courseH(land.x, land.z) + 0.25;
   GOLF.fly = { from: b.clone(), land, a: a - Math.atan2(2 * curve, Math.max(dist, 1)), a0: a, dist, curve, Rx, Rz, apex, roll, putt, t: 0, T: putt ? Math.max(0.6, dist / 3.2) : 0.9 + dist / 85, stage: putt ? 'roll' : 'air' };
-  GOLF.trailN = 0; if (GOLF.trail) { GOLF.trail.visible = !putt; GOLF.trail.geometry.setDrawRange(0, 0); }
-  if (putt) { GOLF.fly.rollFrom = b.clone(); GOLF.fly.rollTo = land; GOLF.fly.T = Math.max(0.6, dist / 3.2); }
+  GOLF.trailN = 0; if (GOLF.trail) { GOLF.trail.visible = !putt; GOLF.trail.geometry.setDrawRange(0, 0); } if (GOLF.landM) GOLF.landM.visible = false;
+  if (putt) { const fr = ROLLFR[lie] || 2, v0 = Math.sqrt(2 * fr * dist); Object.assign(GOLF.fly, { px: b.x, pz: b.z, vx: Math.sin(a) * v0, vz: Math.cos(a) * v0 }); }
+  GOLF.hideMe = false;
   GOLF.phase = 'fly'; GOLF.lock = true; GOLF.aimLine.visible = false; GOLF.ring.visible = false;
 }
+const ROLLFR = { green: 0.62, fairway: 1.7, tee: 1.7, rough: 4.5, bunker: 14 };
+function rollStep(F, h) { // one physics step of a rolling ball: friction for the lie plus gravity down the real slope
+  const lie = golfLie(F.px, F.pz); if (lie === 'water' || lie === 'ob') return lie;
+  const fr = ROLLFR[lie] || 2, [gx, gz] = slopeAt(F.px, F.pz); let sx = -6 * gx, sz = -6 * gz; const sm0 = Math.hypot(sx, sz), cap = 6 * (lie === 'green' ? 0.035 : 0.12); if (sm0 > cap) { sx *= cap / sm0; sz *= cap / sm0; } const sm = Math.min(sm0, cap);
+  const s = Math.hypot(F.vx, F.vz); if (s < 0.05 && sm < fr * 0.9) { F.vx = F.vz = 0; return 'stop'; }
+  if (s > 0) { const dv = Math.min(s, fr * h); F.vx -= F.vx / s * dv; F.vz -= F.vz / s * dv; }
+  F.vx += sx * h; F.vz += sz * h; F.px += F.vx * h; F.pz += F.vz * h; return null; }
 function closestOnSeg(ax, az, bx, bz, px, pz) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = clamp(((px - ax) * dx + (pz - az) * dz) / L2, 0, 1); return { t, d: Math.hypot(ax + dx * t - px, az + dz * t - pz) }; }
 function golfUpdate(dt) {
   if (!GD) return;
@@ -350,16 +395,25 @@ function golfUpdate(dt) {
   if (GOLF.play) GOLF.play.r = GOLF.on ? 0 : 4; document.body.classList.toggle('golfing', GOLF.on);
   if (!GOLF.on) return;
   const h = GD.holes[GOLF.hole], b = GOLF.ball, [px, pz] = h.pin;
-  GOLF.ballM.position.copy(b); GOLF.ballM.position.y = Math.max(b.y, courseH(b.x, b.z) + 0.25);
+  if (GOLF.phase !== 'holed') { GOLF.ballM.position.copy(b); GOLF.ballM.position.y = Math.max(b.y, courseH(b.x, b.z) + 0.25); }
   GOLF.beacon.visible = GOLF.phase === 'walk'; GOLF.beacon.position.set(b.x, b.y + 15, b.z);
   GOLF.inter.x = b.x; GOLF.inter.z = b.z; GOLF.inter.r = GOLF.phase === 'walk' ? 3 : 0;
+  if (GOLF.phase === 'walk' && !GOLF.drive) { const dd = Math.hypot(me.pos.x - b.x, me.pos.z - b.z); if (GOLF.away && dd > 4.5) GOLF.away = false;
+    if (!GOLF.away && dd < 2.6 && !me.onBike) { golfAddress(); toast('Ready to hit. Swing on the pad: press, pull down, push up through the ball.', 3); } }
   GOLF.flags.forEach((f, i) => { f.rotation.y = Math.sin(performance.now() / 600 + i) * 0.4; });
-  if (GOLF.phase === 'walk' && GOLF.mode === 'cart' && !GOLF.drive) { const a = Math.atan2(b.x - me.pos.x, b.z - me.pos.z), d = Math.hypot(b.x - me.pos.x, b.z - me.pos.z); GOLF.drive = { from: me.pos.clone(), a, d, t: 0, T: clamp(d / 11, 0.8, 6) }; GOLF.hideMe = true; GOLF.cart.visible = true; GOLF.cartDriver.visible = true; }
-  if (GOLF.drive) { const D = GOLF.drive; D.t += dt; const f = Math.min(1, D.t / D.T), e = f * f * (3 - 2 * f); const tx = b.x - Math.sin(D.a) * 4, tz = b.z - Math.cos(D.a) * 4;
-    const x = D.from.x + (tx - D.from.x) * e, z = D.from.z + (tz - D.from.z) * e; GOLF.cart.position.set(x, courseH(x, z), z); GOLF.cart.rotation.y = D.a; me.pos.set(x, courseH(x, z), z); cam.yaw = D.a + Math.PI; cam.dist = 8; cam.pitch = 0.2;
-    if (f >= 1) { GOLF.drive = null; GOLF.hideMe = false; GOLF.cartDriver.visible = false; golfAddress(); } }
+  if (GOLF.phase === 'walk' && GOLF.mode === 'cart' && !GOLF.drive && !GOLF.walkTo) { let tx, tz; const g = holeGreen(GOLF.hole);
+    if (GOLF.lie === 'green' && g) { let ux = me.pos.x - b.x, uz = me.pos.z - b.z; const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L; tx = b.x; tz = b.z; for (let i = 0; i < 90 && (pip(g, tx, tz) || Math.hypot(tx - b.x, tz - b.z) < 3); i++) { tx += ux; tz += uz; } tx += ux * 5; tz += uz * 5; }
+    else { const a0 = Math.atan2(b.x - me.pos.x, b.z - me.pos.z); tx = b.x - Math.sin(a0) * 4; tz = b.z - Math.cos(a0) * 4; }
+    const a = Math.atan2(tx - me.pos.x, tz - me.pos.z), d = Math.hypot(tx - me.pos.x, tz - me.pos.z); GOLF.drive = { from: me.pos.clone(), a, d, tx, tz, t: 0, T: clamp(d / 11, 0.8, 6), green: GOLF.lie === 'green' }; GOLF.hideMe = true; GOLF.cart.visible = true; GOLF.cartDriver.visible = true; }
+  if (GOLF.drive) { const D = GOLF.drive; D.t += dt; const f = Math.min(1, D.t / D.T), e = f * f * (3 - 2 * f);
+    const x = D.from.x + (D.tx - D.from.x) * e, z = D.from.z + (D.tz - D.from.z) * e; GOLF.cart.position.set(x, courseH(x, z), z); if (D.d > 1) GOLF.cart.rotation.y = D.a; me.pos.set(x, courseH(x, z), z); cam.yaw = D.a + Math.PI; cam.dist = 8; cam.pitch = 0.2;
+    if (f >= 1) { GOLF.drive = null; GOLF.hideMe = false; GOLF.cartDriver.visible = false;
+      if (D.green) { const a2 = golfAim(), sx = b.x - Math.sin(a2) * 0.9, sz = b.z - Math.cos(a2) * 0.9; GOLF.walkTo = { fx: me.pos.x, fz: me.pos.z, tx: sx, tz: sz, t: 0, T: Math.max(0.6, Math.hypot(sx - me.pos.x, sz - me.pos.z) / 3.2) }; toast('You park the cart off the green and walk to your ball.', 2.4); }
+      else golfAddress(); } }
+  if (GOLF.walkTo) { const W2 = GOLF.walkTo; W2.t += dt; const f = Math.min(1, W2.t / W2.T), x = W2.fx + (W2.tx - W2.fx) * f, z = W2.fz + (W2.tz - W2.fz) * f; me.pos.set(x, courseH(x, z), z); me.heading = Math.atan2(W2.tx - W2.fx, W2.tz - W2.fz); me.walkAnim = true; cam.yaw = me.heading + Math.PI; cam.dist = 6; cam.pitch = 0.25;
+    if (f >= 1) { GOLF.walkTo = null; me.walkAnim = false; golfAddress(); } }
   if (GOLF.phase === 'address') {
-    const putt = GOLF.club === PUTTER; if (!GOLF.sw) { if (keys.has('KeyA') || keys.has('ArrowLeft')) GOLF.aim += dt * (putt ? 0.12 : 0.5); if (keys.has('KeyD') || keys.has('ArrowRight')) GOLF.aim -= dt * (putt ? 0.12 : 0.5); }
+    const putt = GOLF.club === PUTTER; if (!SWP.ph) { if (keys.has('KeyA') || keys.has('ArrowLeft')) { GOLF.aim += dt * (putt ? 0.12 : 0.45); GOLF.manualAim = true; } if (keys.has('KeyD') || keys.has('ArrowRight')) { GOLF.aim -= dt * (putt ? 0.12 : 0.45); GOLF.manualAim = true; } }
     golfPlaceMe(); cam.snap = false;
     const c = CLUBS[GOLF.club], carry = putt ? Math.min(pinDist(), 30) : c[1] / YD * (GOLF.lie === 'rough' ? 0.82 : 1); const pts = GOLF.aimLine.geometry.attributes.position;
     for (let i = 0; i < 40; i++) { const f = i / 39, x = b.x + Math.sin(GOLF.aim) * carry * f, z = b.z + Math.cos(GOLF.aim) * carry * f; pts.setXYZ(i, x, courseH(x, z) + 0.2 + (putt ? 0 : Math.sin(f * Math.PI) * carry * c[2] * 0.4), z); }
@@ -367,38 +421,55 @@ function golfUpdate(dt) {
     const lx = b.x + Math.sin(GOLF.aim) * carry, lz = b.z + Math.cos(GOLF.aim) * carry; GOLF.ring.position.set(lx, courseH(lx, lz) + 0.22, lz); GOLF.ring.visible = !putt; GOLF.ring.scale.setScalar(Math.max(1, carry / 90));
     if (GOLF.sw) { GOLF.sw.t += dt * (putt ? 0.75 : 1); if (GOLF.sw.t > 2) { GOLF.sw = null; toast('You backed off. Press Space to start your swing again.', 2.5); } }
   }
+  if (GOLF.phase === 'holed' && GOLF.ballM.visible) { GOLF.sinkT += dt; const [qx, qz] = h.pin; GOLF.ballM.position.set(qx, courseH(qx, qz) + 0.25 - Math.min(0.35, GOLF.sinkT * 0.5), qz); if (GOLF.sinkT > 0.8) GOLF.ballM.visible = false; return; }
+  if (GOLF.phase === 'holed' && GOLF.nextT > 0 && state === 'golfcard') { GOLF.nextT -= dt; const nx = GOLF.nextIdx; const t2 = nx == null ? 'Finish the round ⟶' : `Next: Hole ${GD.holes[nx].n} · Par ${GD.holes[nx].par} ⟶  (${Math.ceil(GOLF.nextT)})`; if ($('#gcNext').textContent !== t2) $('#gcNext').textContent = t2; if (GOLF.nextT <= 0) golfNext(); return; }
+  if (GOLF.phase === 'rest') { GOLF.restT -= dt; GOLF.cam = b.clone(); if (GOLF.restT <= 0) { GOLF.restDone = true; golfLanded(GOLF.restLie); } }
   if (GOLF.phase === 'fly' && GOLF.fly) {
     const F = GOLF.fly; F.t += dt;
     if (F.stage === 'air') { const f = Math.min(1, F.t / F.T), cf = F.curve * f * f; b.set(F.from.x + Math.sin(F.a0) * F.dist * f + F.Rx * cf, F.from.y + (F.land.y - F.from.y) * f, F.from.z + Math.cos(F.a0) * F.dist * f + F.Rz * cf); b.y += Math.sin(f * Math.PI) * F.apex;
       if (GOLF.trail && GOLF.trailN < 200) { GOLF.trail.geometry.attributes.position.setXYZ(GOLF.trailN++, b.x, b.y, b.z); GOLF.trail.geometry.attributes.position.needsUpdate = true; GOLF.trail.geometry.setDrawRange(0, GOLF.trailN); } GOLF.cam = b.clone(); cam.dist = 9; cam.pitch = 0.12;
       if (f >= 1) { const lie = golfLie(F.land.x, F.land.z); if (lie === 'water' || lie === 'ob') return golfLanded(lie);
-        const rl = lie === 'green' ? F.roll * 1.6 : lie === 'bunker' ? 0 : lie === 'rough' ? F.roll * 0.35 : F.roll;
-        F.stage = 'roll'; F.t = 0; F.rollFrom = F.land.clone(); F.rollTo = new THREE.Vector3(F.land.x + Math.sin(F.a) * rl, 0, F.land.z + Math.cos(F.a) * rl); F.rollTo.y = courseH(F.rollTo.x, F.rollTo.z) + 0.25; F.T = Math.max(0.35, rl / 6);
+        const ck = CLUBS[GOLF.club], iron = ck[2] >= 0.18; let rl = lie === 'green' ? F.roll * (iron ? 0.9 : 1.3) + 1 : lie === 'bunker' ? 0 : lie === 'rough' ? F.roll * 0.55 + 1 : F.roll * 1.15 + 2;
+        if (lie === 'green' && iron) { const gg = GD.greenF.find(f => pip(f, F.land.x, F.land.z)); if (gg) { let last = 0; for (let t = 0.5; t <= rl; t += 0.5) { if (pip(gg, F.land.x + Math.sin(F.a) * t, F.land.z + Math.cos(F.a) * t)) last = t; else break; } if (last < rl) rl = Math.max(0, last - 0.8); } }
+        { const v0 = Math.sqrt(2 * (ROLLFR[lie] || 2) * Math.max(0, rl)); F.stage = 'roll'; F.t = 0; F.px = F.land.x; F.pz = F.land.z; F.vx = Math.sin(F.a) * v0; F.vz = Math.cos(F.a) * v0; }
         const ci = closestOnSeg(F.from.x, F.from.z, F.land.x, F.land.z, px, pz); if (Math.hypot(F.land.x - px, F.land.z - pz) < 0.35) { b.set(px, courseH(px, pz), pz); return golfHoled(); } } }
-    else { const f = Math.min(1, F.t / F.T), e = 1 - (1 - f) * (1 - f); b.lerpVectors(F.rollFrom, F.rollTo, e); b.y = courseH(b.x, b.z) + 0.25; GOLF.cam = b.clone(); if (F.putt) { cam.dist = 4.5; cam.pitch = 0.3; }
-      const ci = closestOnSeg(F.rollFrom.x, F.rollFrom.z, F.rollTo.x, F.rollTo.z, px, pz), over = Math.hypot(F.rollTo.x - px, F.rollTo.z - pz);
-      if (ci.d < 0.11 && e >= ci.t && (over < (F.putt ? 2.2 : 3) || ci.t > 0.9)) { b.set(px, courseH(px, pz), pz); return golfHoled(); }
-      if (f >= 1) golfLanded(golfLie(b.x, b.z)); }
+    else { let res = null; const n = 4, hh = dt / n;
+      for (let k = 0; k < n && !res; k++) { const ox = F.px, oz = F.pz; res = rollStep(F, hh); const sp = Math.hypot(F.vx, F.vz), ci = closestOnSeg(ox, oz, F.px, F.pz, px, pz);
+        if (ci.d < 0.085 && sp < 1.35) { b.set(px, courseH(px, pz), pz); return golfHoled(); }
+        if (ci.d < 0.085 && !F.lipped) { F.lipped = true; const r2 = (Math.random() < 0.5 ? -1 : 1) * 0.45, c2 = Math.cos(r2), s2 = Math.sin(r2), vx = F.vx; F.vx = (vx * c2 - F.vz * s2) * 0.6; F.vz = (vx * s2 + F.vz * c2) * 0.6; toast('Lipped out!', 1.6); } }
+      b.set(F.px, courseH(F.px, F.pz) + 0.25, F.pz);
+      if (GOLF.trail && GOLF.trail.visible && GOLF.trailN < 200) { GOLF.trail.geometry.attributes.position.setXYZ(GOLF.trailN++, b.x, b.y + 0.05, b.z); GOLF.trail.geometry.attributes.position.needsUpdate = true; GOLF.trail.geometry.setDrawRange(0, GOLF.trailN); } GOLF.cam = b.clone(); if (F.putt) { cam.dist = 4.5; cam.pitch = 0.3; }
+      if (res === 'water' || res === 'ob') return golfLanded(res);
+      if (res === 'stop' || F.t > 25) golfLanded(golfLie(b.x, b.z)); }
   }
   golfUI();
 }
 function golfLanded(lie) {
-  const b = GOLF.ball, h = GD.holes[GOLF.hole]; GOLF.fly = null; GOLF.cam = null;
+  const b = GOLF.ball, h = GD.holes[GOLF.hole];
+  if (lie === 'ob') { const q = bounceIn(b.x, b.z); b.set(q[0], courseH(q[0], q[1]) + 0.25, q[1]); lie = golfLie(b.x, b.z); if (lie === 'ob') lie = 'rough'; toast('Into the tree line! It kicks back in bounds. No penalty.', 3); }
+  if (!GOLF.restDone) { GOLF.fly = null; GOLF.phase = 'rest'; GOLF.restT = 1.6; GOLF.restLie = lie; GOLF.cam = b.clone(); cam.dist = 13; cam.pitch = 0.42; return; }
+  GOLF.restDone = false; GOLF.fly = null; GOLF.cam = null;
+  const shotYd = Math.round(Math.hypot(b.x - GOLF.prev.x, b.z - GOLF.prev.z) * YD), landX = b.x, landZ = b.z;
+  if (GOLF.landM) { GOLF.landM.position.set(b.x, courseH(b.x, b.z) + 0.16, b.z); GOLF.landM.visible = true; }
   if (lie === 'water' || lie === 'ob') { GOLF.s++; toast(lie === 'water' ? 'Splash! In the water. Penalty stroke, take a drop.' : 'Out of bounds! Stroke and distance.', 3.5);
     if (lie === 'water') { const d = new THREE.Vector3().subVectors(GOLF.prev, b); for (let k = 0; k < 60 && golfLie(b.x, b.z) === 'water'; k++) b.addScaledVector(d.normalize(), 3); } else b.copy(GOLF.prev);
-    b.y = courseH(b.x, b.z) + 0.25; GOLF.lie = golfLie(b.x, b.z); }
+    b.y = courseH(b.x, b.z) + 0.25; GOLF.lie = golfLie(b.x, b.z); GOLF.shots.push({ x: landX, z: landZ, pen: true, yd: shotYd, lie }); }
   else GOLF.lie = lie;
+  GOLF.shots.push({ x: b.x, z: b.z, yd: shotYd, lie: GOLF.lie });
+  { const LN = { green: 'Green', fairway: 'Fairway', rough: 'Rough', bunker: 'Bunker', tee: 'Tee box', water: 'Water', ob: 'Out of bounds' };
+    GOLF.last = `Last shot: ${shotYd} yds · ${LN[lie] || lie}` + (lie === 'water' || lie === 'ob' ? ' (+1)' : '') + ` · ${GOLF.lie === 'green' ? Math.round(pinDist() * 3.28) + ' ft' : Math.round(pinDist() * YD) + ' yds'} to the pin`; }
   if (GOLF.lie === 'green' && pinDist() < 0.6) { GOLF.s++; toast('Tap-in.', 1.5); b.set(h.pin[0], courseH(h.pin[0], h.pin[1]), h.pin[1]); return golfHoled(); }
   if (GOLF.s >= 10) { toast('Pick it up: that one is a 10. Next hole.', 3); GOLF.card[GOLF.hole] = 10; return setTimeout(golfNext, 1800); }
-  const yd = Math.round(pinDist() * YD); if (lie !== 'water' && lie !== 'ob') toast({ green: `On the green, ${Math.round(pinDist() * 3.28)} ft away.`, fairway: `Fairway. ${yd} yds to the pin.`, rough: `In the rough. ${yd} yds to go.`, bunker: `Bunker! ${yd} yds out. Wedges get out best.`, tee: `${yd} yds to go.` }[GOLF.lie] || '', 2.6);
-  if (GOLF.mode === 'cart' && GOLF.lie !== 'green') { GOLF.phase = 'walk'; }
+  const yd = Math.round(pinDist() * YD); if (lie !== 'water' && lie !== 'ob') toast(`${shotYd} yd shot · ` + ({ green: `On the green, ${Math.round(pinDist() * 3.28)} ft from the hole.`, fairway: `Fairway, ${yd} yds to the pin.`, rough: `In the rough, ${yd} yds to the pin.`, bunker: `Bunker! ${yd} yds out. Wedges get out best.`, tee: `${yd} yds to the pin.` }[GOLF.lie] || ''), 3.2);
+  if (GOLF.mode === 'cart') { GOLF.phase = 'walk'; GOLF.lock = true; }
   else if (Math.hypot(me.pos.x - b.x, me.pos.z - b.z) < 4) golfAddress(); else { GOLF.phase = 'walk'; GOLF.lock = false; }
 }
 function golfHoled() {
-  const h = GD.holes[GOLF.hole], d = GOLF.s - h.par; GOLF.fly = null; GOLF.cam = null; GOLF.card[GOLF.hole] = GOLF.s; crowdCheer = 1.5;
+  const h = GD.holes[GOLF.hole], d = GOLF.s - h.par; GOLF.fly = null; GOLF.cam = null; GOLF.card[GOLF.hole] = GOLF.s; crowdCheer = 1.5; GOLF.shots.push({ x: h.pin[0], z: h.pin[1], yd: Math.round(Math.hypot(h.pin[0] - GOLF.prev.x, h.pin[1] - GOLF.prev.z) * YD), lie: 'cup' }); $('#holeMap').classList.add('hide');
   const name = GOLF.s === 1 ? 'HOLE IN ONE!!!' : d <= -3 ? 'Albatross!' : d === -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par.' : d === 1 ? 'Bogey.' : d === 2 ? 'Double bogey.' : `+${d}.`;
   toast(`${name} ${GOLF.s} on the par ${h.par} #${h.n}.`, 4); if (d < 0) { achieved.add(GOLF.s === 1 ? 'Hole in one at U-M' : d <= -2 ? 'Eagle at U-M' : 'Birdie at U-M'); store.set('mq.ach', [...achieved]); act(GOLF.s === 1 ? 'golf_ace' : 'golf_birdie'); }
-  GOLF.phase = 'holed'; GOLF.lock = false; GOLF.ballM.visible = false; GOLF.aimLine.visible = false; GOLF.ring.visible = false; setTimeout(() => golfCard(true), 1600);
+  GOLF.phase = 'holed'; GOLF.lock = false; GOLF.aimLine.visible = false; GOLF.ring.visible = false; GOLF.sinkT = 0; GOLF.cam = new THREE.Vector3(h.pin[0], courseH(h.pin[0], h.pin[1]), h.pin[1]); cam.dist = 4.2; cam.pitch = 0.55;
+  { const f = GOLF.flags[GOLF.hole]; if (f) f.scale.setScalar(1.6); } setTimeout(() => { GOLF.cam = null; if (GOLF.flags[GOLF.hole]) GOLF.flags[GOLF.hole].scale.setScalar(1); if (GOLF.on) golfCard(true); }, 2600);
 }
 function golfNext() { $('#golfCard').classList.add('hide'); if (state === 'golfcard') state = 'play'; const n = GOLF.card.findIndex((v, i) => v == null && i > GOLF.hole); const nx = n >= 0 ? n : GOLF.card.findIndex(v => v == null);
   if (nx < 0) { const tot = GOLF.card.reduce((a, v) => a + v, 0), par = GD.holes.reduce((a, h) => a + h.par, 0), dd = tot - par; toast(`Round complete! You shot ${tot} (${dd === 0 ? 'even par' : dd > 0 ? '+' + dd : dd}) at the U-M Golf Course.`, 7); act('golf_18'); achieved.add('Played 18 at U-M'); store.set('mq.ach', [...achieved]); golfQuit(); return; }
@@ -409,7 +480,9 @@ function golfCard(after) {
   const sum = (a, b2, lab) => { if (lab === 'Hole') return a === 0 && b2 === 9 ? 'OUT' : a === 9 ? 'IN' : 'TOT'; let s2 = 0; for (let i = a; i < b2; i++) s2 += lab === 'Par' ? H[i].par : lab === 'Yards' ? H[i].yd : (GOLF.card[i] || 0); return s2 || ''; };
   html += row('Hole', h2 => `<td>${h2.n}</td>`, 'hd') + row('Yards', h2 => `<td>${h2.yd}</td>`) + row('Par', h2 => `<td>${h2.par}</td>`);
   html += row('You', (h2, i) => { const v = GOLF.card[H.indexOf(h2)]; const d = v == null ? null : v - h2.par; return `<td class="${d == null ? '' : d < 0 ? 'u' : d > 0 ? 'o' : 'e'}">${v == null ? '' : v}</td>`; }, 'me');
-  t.innerHTML = html; $('#gcNext').classList.toggle('hide', !after); $('#golfCard').classList.remove('hide'); if (after) { state = 'golfcard'; try { if (document.exitPointerLock && locked()) document.exitPointerLock(); } catch (e) {} }
+  t.innerHTML = html; $('#gcNext').classList.toggle('hide', !after); $('#gcClose').classList.toggle('hide', !!after); $('#golfCard').classList.toggle('after', !!after);
+  if (after) { const n = GOLF.card.findIndex((v, i) => v == null && i > GOLF.hole), nx = n >= 0 ? n : GOLF.card.findIndex(v => v == null); GOLF.nextIdx = nx < 0 ? null : nx; GOLF.nextT = 8; const hh = GD.holes[GOLF.hole], v = GOLF.card[GOLF.hole], d2 = v - hh.par;
+    $('#gcHead').textContent = `Hole ${hh.n}: ${v} (${d2 === 0 ? 'par' : d2 > 0 ? '+' + d2 : d2})`; } else $('#gcHead').textContent = 'Scorecard · U-M Golf Course'; $('#golfCard').classList.remove('hide'); if (after) { state = 'golfcard'; try { if (document.exitPointerLock && locked()) document.exitPointerLock(); } catch (e) {} }
 }
 // Mouse swing: press on the pad, pull down for the backswing, push up through the ball.
 // How far back sets power; the line of the downswing is the club path (in-to-out draws, out-to-in fades).
@@ -421,8 +494,19 @@ function padDraw() {
   const g = cv.getContext('2d'), W = r.width, H = r.height; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   g.strokeStyle = 'rgba(255,255,255,.25)'; g.setLineDash([5, 6]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(W / 2, 8); g.lineTo(W / 2, H - 8); g.stroke(); g.setLineDash([]);
   const top = H * 0.22, full = H * 0.72;
-  if (GOLF.on && GOLF.club != null) { const c = CLUBS[GOLF.club], putt = GOLF.club === PUTTER; const need = putt ? 0.5 : clamp(pinDist() / (c[1] / YD * (GOLF.lie === 'rough' ? 0.82 : 1)), 0, 1);
-    const y = (SWP.ph ? SWP.sy : top) + need * full; g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.moveTo(W * 0.18, y); g.lineTo(W * 0.82, y); g.stroke(); g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '600 10px "Work Sans", sans-serif'; g.textAlign = 'left'; g.fillText(putt ? 'to the hole' : 'to the pin', W * 0.18, y - 4); }
+  if (GOLF.on && GOLF.club != null) { const c = CLUBS[GOLF.club], putt = GOLF.club === PUTTER, y0 = SWP.ph ? SWP.sy : top, unit = putt ? 'ft' : 'yds';
+    const fullD = putt ? Math.max(pinDist(), 1.5) * 2 * 3.28 * (GOLF.lie === 'green' ? 1 : 0.55) : c[1] * (GOLF.lie === 'rough' ? 0.82 : 1);
+    const tgt = putt ? pinDist() * 3.28 : Math.min(playsLike(pinDist(), GD.holes[GOLF.hole].pin[0], GD.holes[GOLF.hole].pin[1]) * YD, fullD), need = clamp(tgt / fullD, 0, 1);
+    // yardage scale down the left edge: how far each length of backswing sends it
+    g.strokeStyle = 'rgba(255,203,5,.55)'; g.lineWidth = 4; g.beginPath(); g.moveTo(16, y0); g.lineTo(16, y0 + full); g.stroke();
+    g.font = '600 11px "Work Sans", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (const f of [0.25, 0.5, 0.75, 1]) { const y = y0 + f * full; g.strokeStyle = 'rgba(255,203,5,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(10, y); g.lineTo(24, y); g.stroke(); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(Math.round(fullD * f) + (f === 1 ? ' ' + unit + ' (full)' : ''), 28, y); }
+    // the target: pull back to this line
+    const y = y0 + need * full; g.strokeStyle = '#ffcb05'; g.lineWidth = 3; g.setLineDash([]); g.beginPath(); g.moveTo(10, y); g.lineTo(W - 10, y); g.stroke();
+    g.fillStyle = '#ffcb05'; g.beginPath(); g.moveTo(W - 10, y); g.lineTo(W - 22, y - 7); g.lineTo(W - 22, y + 7); g.fill();
+    g.font = '700 12px "Work Sans", sans-serif'; g.textAlign = 'right'; g.fillStyle = '#ffcb05'; g.fillText(`${Math.round(tgt)} ${unit}: pull to here`, W - 26, y - 11);
+    if (SWP.ph) { const cur = clamp((SWP.by - SWP.sy) / full, 0, 1.05); g.textAlign = 'center'; g.font = '700 14px Oswald, Impact, sans-serif'; g.fillStyle = cur > 1.02 ? '#e0523a' : '#fff'; g.fillText(`Backswing: ${Math.round(Math.min(cur, 1) * fullD)} ${unit}` + (cur > 1.02 ? ' (overswing)' : ''), W / 2, H - 12); }
+    g.textBaseline = 'alphabetic'; }
   if (!SWP.ph && !SWP.last) { g.fillStyle = '#fff'; g.beginPath(); g.arc(W / 2, top, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '600 11px "Work Sans", sans-serif'; g.textAlign = 'center'; g.fillText('Press here, pull down,', W / 2, top - 30); g.fillText('then push up through', W / 2, top - 16); }
   const P = SWP.ph ? SWP.pts : (SWP.last || []); if (P.length > 1) {
     let k0 = P.findIndex(q => q[3]); if (k0 < 0) k0 = P.length;
@@ -456,15 +540,77 @@ function padStrike(q) {
     SWP.ph = null; SWP.pts = []; toast('Pull down for the backswing, then push up through the ball without letting go.', 3); };
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', () => { SWP.ph = null; SWP.pts = []; });
 })();
+// green front/back along the line from the ball to the pin, and the hole map
+function holeGreen(i) { const h = GD.holes[i]; GD.hg = GD.hg || []; if (GD.hg[i] !== undefined) return GD.hg[i]; let best = null, bd = 1e9; for (const f of GD.greenF) { if (pip(f, h.pin[0], h.pin[1])) { best = f; break; } let cx = 0, cz = 0; for (let k = 0; k < f.length; k += 2) { cx += f[k]; cz += f[k + 1]; } const d = Math.hypot(cx * 2 / f.length - h.pin[0], cz * 2 / f.length - h.pin[1]); if (d < bd) { bd = d; best = f; } } return (GD.hg[i] = best); }
+function greenFB() { const h = GD.holes[GOLF.hole], g = holeGreen(GOLF.hole), b = GOLF.ball; if (!g) return null; const D = pinDist(), ux = (h.pin[0] - b.x) / (D || 1), uz = (h.pin[1] - b.z) / (D || 1); let f = null, bk = null;
+  for (let t = 0; t <= D + 45; t += 0.5) { const x = b.x + ux * t, z = b.z + uz * t, inG = pip(g, x, z); if (inG && f == null) f = t; if (inG) bk = t; else if (f != null && t > D) break; } return f == null ? null : { f, b: bk }; }
+function alongPath(path, fromEnd) { // point on the hole line, fromEnd metres back from the pin
+  let left = fromEnd; for (let i = path.length - 1; i > 0; i--) { const [ax, az] = path[i], [bx, bz] = path[i - 1], L = Math.hypot(bx - ax, bz - az); if (left <= L) return [ax + (bx - ax) * left / L, az + (bz - az) * left / L]; left -= L; } return null; }
+const HM = { open: false, T: null };
+function holeMapOpen(on) { HM.open = on == null ? !HM.open : on; $('#holeMap').classList.toggle('hide', !HM.open); if (HM.open) { try { if (document.exitPointerLock && locked()) document.exitPointerLock(); } catch (e) {} drawHoleMap(); } }
+function drawHoleMap() {
+  if (!HM.open || !GOLF.on) return; const cv = $('#hmCanvas'), r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); if (!r.width) return;
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const g = cv.getContext('2d'), W = r.width, H = r.height, h = GD.holes[GOLF.hole], b = GOLF.ball; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const th = Math.atan2(h.pin[0] - h.tee[0], h.pin[1] - h.tee[1]), dx = Math.sin(th), dz = Math.cos(th), rx = -Math.cos(th), rz = Math.sin(th);
+  const pts = [...h.path, [b.x, b.z]]; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [x, z] of pts) { const u = x * dx + z * dz, v = x * rx + z * rz; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  u0 -= 30; u1 += 40; const vc = (v0 + v1) / 2, vr = Math.max(v1 - v0 + 90, 120); const sc = Math.min(W / vr, H / (u1 - u0)), uc = (u0 + u1) / 2;
+  const X = (x, z) => W / 2 + ((x * rx + z * rz) - vc) * sc, Y = (x, z) => H / 2 - ((x * dx + z * dz) - uc) * sc;
+  HM.T = { dx, dz, rx, rz, vc, uc, sc, W, H };
+  const poly = (f, fill, stroke) => { g.beginPath(); for (let i = 0; i < f.length; i += 2) i ? g.lineTo(X(f[i], f[i + 1]), Y(f[i], f[i + 1])) : g.moveTo(X(f[i], f[i + 1]), Y(f[i], f[i + 1])); g.closePath(); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); } };
+  g.fillStyle = '#e9eef2'; g.fillRect(0, 0, W, H); poly(GD.courseF, '#3f7030');
+  for (const f of GD.fairwayF) poly(f, '#69a846'); for (const f of GD.teeF) poly(f, '#78b851'); for (const f of GD.greenF) poly(f, '#86c95e', '#5d9a3c'); for (const f of GD.bunkerF) poly(f, '#ecdcae'); for (const f of GD.waterF) poly(f, '#3d74a3');
+  // hole line
+  g.setLineDash([4, 5]); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.5; g.beginPath(); h.path.forEach(([x, z], i) => i ? g.lineTo(X(x, z), Y(x, z)) : g.moveTo(X(x, z), Y(x, z))); g.stroke(); g.setLineDash([]);
+  const label = (txt, x, y, col, bg) => { g.font = '700 11px "Work Sans", sans-serif'; const w = g.measureText(txt).width + 8; g.fillStyle = bg || 'rgba(0,39,76,.85)'; g.fillRect(x - w / 2, y - 8, w, 16); g.fillStyle = col || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y + 0.5); };
+  // layup marks: yards to the pin along the hole
+  for (const yd of [100, 150, 200, 250]) { const q = alongPath(h.path, yd / YD); if (!q || Math.hypot(q[0] - b.x, q[1] - b.z) < 12) continue; if (yd / YD > pinDist() + 5) continue; const x = X(q[0], q[1]), y = Y(q[0], q[1]); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.stroke(); label(yd + '', x + 22, y, '#00274c', 'rgba(255,255,255,.85)'); }
+  // bunker and water carries from the ball (front edge / back edge)
+  const ahead = (cx, cz) => Math.hypot(cx - h.pin[0], cz - h.pin[1]) < pinDist() + 5 && Math.hypot(cx - b.x, cz - b.z) < 300;
+  const nearHole = (cx, cz) => { for (let i = 0; i < h.path.length - 1; i++) if (segDist(h.path[i][0], h.path[i][1], h.path[i + 1][0], h.path[i + 1][1], cx, cz) < 38) return true; return false; };
+  for (const [list, col] of [[GD.bunkerF, '#7a5a1a'], [GD.waterF, '#0b3d6b']]) for (const f of list) { let cx = 0, cz = 0, n = f.length / 2, mn = 1e9, mx = 0; for (let k = 0; k < f.length; k += 2) { cx += f[k]; cz += f[k + 1]; const d = Math.hypot(f[k] - b.x, f[k + 1] - b.z); mn = Math.min(mn, d); mx = Math.max(mx, d); } cx /= n; cz /= n;
+    if (!ahead(cx, cz) || !nearHole(cx, cz) || mn < 8) continue; label(`${Math.round(mn * YD)}–${Math.round(mx * YD)}`, X(cx, cz), Y(cx, cz) - 12, '#fff', col === '#0b3d6b' ? 'rgba(11,61,107,.9)' : 'rgba(122,90,26,.9)'); }
+  // aim line and landing ring for the club in hand
+  if (GOLF.phase === 'address' && GOLF.club !== PUTTER) { const c = CLUBS[GOLF.club], carry = c[1] / YD * (GOLF.lie === 'rough' ? 0.82 : 1), lx = b.x + Math.sin(GOLF.aim) * carry, lz = b.z + Math.cos(GOLF.aim) * carry;
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(b.x, b.z), Y(b.x, b.z)); g.lineTo(X(lx, lz), Y(lx, lz)); g.stroke(); g.strokeStyle = '#ffcb05'; g.lineWidth = 2; g.beginPath(); g.arc(X(lx, lz), Y(lx, lz), Math.max(5, 9 * sc), 0, 7); g.stroke(); }
+  // shots so far this hole
+  const S = GOLF.shots || []; g.lineWidth = 2.5; for (let i = 1; i < S.length; i++) { const a = S[i - 1], c2 = S[i]; g.strokeStyle = c2.pen ? '#e0523a' : '#ffcb05'; g.beginPath(); g.moveTo(X(a.x, a.z), Y(a.x, a.z)); g.lineTo(X(c2.x, c2.z), Y(c2.x, c2.z)); g.stroke(); }
+  for (let i = 1; i < S.length; i++) { const c2 = S[i]; const x = X(c2.x, c2.z), y = Y(c2.x, c2.z); g.fillStyle = c2.pen ? '#e0523a' : '#ffcb05'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); if (!c2.pen && c2.yd) label(`${c2.yd}`, x - 20, y, '#00274c', 'rgba(255,203,5,.95)'); if (c2.pen) label('+1', x + 16, y, '#fff', '#e0523a'); }
+  // pin and ball
+  { const x = X(h.pin[0], h.pin[1]), y = Y(h.pin[0], h.pin[1]); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 18); g.stroke(); g.fillStyle = '#ffcb05'; g.beginPath(); g.moveTo(x, y - 18); g.lineTo(x + 11, y - 14); g.lineTo(x, y - 10); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
+  { const x = X(b.x, b.z), y = Y(b.x, b.z); g.fillStyle = '#fff'; g.strokeStyle = '#00274c'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); g.stroke(); }
+  // measured point
+  if (GOLF.measure) { const [mx, mz] = GOLF.measure, x = X(mx, mz), y = Y(mx, mz); g.setLineDash([3, 3]); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(b.x, b.z), Y(b.x, b.z)); g.lineTo(x, y); g.lineTo(X(h.pin[0], h.pin[1]), Y(h.pin[0], h.pin[1])); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = '#ff5ad1'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 7, 0, 7); g.stroke(); label(`${Math.round(Math.hypot(mx - b.x, mz - b.z) * YD)} · ${Math.round(Math.hypot(mx - h.pin[0], mz - h.pin[1]) * YD)} to pin`, x, y + 18, '#fff', 'rgba(140,20,110,.92)'); }
+  g.textBaseline = 'alphabetic';
+  // info line
+  const fb = greenFB(), pd = Math.round(pinDist() * YD); let info = fb ? `Front ${Math.round(fb.f * YD)} · Pin ${pd} · Back ${Math.round(fb.b * YD)} yds` : `Pin ${pd} yds`;
+  if (GOLF.measure) { const [mx, mz] = GOLF.measure; info += ` · Marker: ${Math.round(Math.hypot(mx - b.x, mz - b.z) * YD)} from you, ${Math.round(Math.hypot(mx - h.pin[0], mz - h.pin[1]) * YD)} to pin`; }
+  $('#hmInfo').textContent = info; $('#hmTitle').textContent = `Hole ${h.n} · Par ${h.par} · ${h.yd} yds`;
+  $('#hmAim').disabled = !GOLF.measure || GOLF.phase !== 'address';
+}
+function clubFor(dm) { const y = dm * YD * (GOLF.lie === 'rough' ? 1.12 : GOLF.lie === 'bunker' ? 1.3 : 1), top = GOLF.lie === 'tee' ? 0 : 1; for (let k = PUTTER - 1; k >= top; k--) if (CLUBS[k][1] >= y) return k; return top; }
+(() => {
+  const cv = $('#hmCanvas'); if (!cv) return;
+  cv.addEventListener('pointerdown', e => { e.stopPropagation(); if (!HM.T) return; const r = cv.getBoundingClientRect(), T = HM.T, px = e.clientX - r.left, py = e.clientY - r.top;
+    const v = (px - T.W / 2) / T.sc + T.vc, u = -(py - T.H / 2) / T.sc + T.uc; GOLF.measure = [u * T.dx + v * T.rx, u * T.dz + v * T.rz]; if (GOLF.phase === 'address') { const b = GOLF.ball; GOLF.aim = Math.atan2(GOLF.measure[0] - b.x, GOLF.measure[1] - b.z); GOLF.manualAim = true; } drawHoleMap(); });
+  $('#hmAim').onclick = e => { e.stopPropagation(); if (!GOLF.measure || GOLF.phase !== 'address') return; const [mx, mz] = GOLF.measure, b = GOLF.ball; GOLF.aim = Math.atan2(mx - b.x, mz - b.z); if (GOLF.lie !== 'green') GOLF.club = clubFor(Math.hypot(mx - b.x, mz - b.z)); toast(`Aiming at your marker, ${Math.round(Math.hypot(mx - b.x, mz - b.z) * YD)} yds. ${CLUBS[GOLF.club][0]} in hand.`, 3); holeMapOpen(false); };
+  $('#hmClose').onclick = e => { e.stopPropagation(); holeMapOpen(false); };
+  $('#gMapB').onclick = e => { e.stopPropagation(); holeMapOpen(); };
+})();
 function golfUI() {
   const h = GD.holes[GOLF.hole], c = CLUBS[GOLF.club], putt = GOLF.club === PUTTER, d = pinDist();
   const top = `Hole ${h.n} · Par ${h.par} · ${h.yd} yds · Stroke ${GOLF.s + 1}`;
-  const mid = `${putt || GOLF.lie === 'green' ? Math.round(d * 3.28) + ' ft' : Math.round(d * YD) + ' yds'} to the pin · ${GOLF.lie[0].toUpperCase() + GOLF.lie.slice(1)}` + (GOLF.phase === 'walk' ? (GOLF.mode === 'cart' ? ' · driving to your ball' : ` · walk to your ball (${Math.round(Math.hypot(me.pos.x - GOLF.ball.x, me.pos.z - GOLF.ball.z))} m)`) : '');
+  const pl = playsLike(d, h.pin[0], h.pin[1]), plT = Math.abs(pl - d) * YD >= 2 ? ` (plays ${Math.round(pl * YD)} ${pl > d ? 'uphill' : 'downhill'})` : '';
+  const mid = `${putt || GOLF.lie === 'green' ? Math.round(d * 3.28) + ' ft' : Math.round(d * YD) + ' yds' + plT} to the pin · ${GOLF.lie[0].toUpperCase() + GOLF.lie.slice(1)}` + (GOLF.phase === 'walk' ? (GOLF.mode === 'cart' ? ' · driving to your ball' : ` · walk to your ball, follow the yellow beam (${Math.round(Math.hypot(me.pos.x - GOLF.ball.x, me.pos.z - GOLF.ball.z))} m)`) : GOLF.phase === 'address' ? ' · ready, swing on the pad' : '');
   if ($('#gTop').textContent !== top) $('#gTop').textContent = top; if ($('#gMid').textContent !== mid) $('#gMid').textContent = mid;
+  { const fb = GOLF.lie === 'green' ? null : greenFB(); let t = fb ? `Front ${Math.round(fb.f * YD)} · Pin ${Math.round(d * YD)} · Back ${Math.round(fb.b * YD)} yds` : '';
+    if (putt && GOLF.phase === 'address') { const mx = (GOLF.ball.x + h.pin[0]) / 2, mz = (GOLF.ball.z + h.pin[1]) / 2, [gx, gz] = slopeAt(mx, mz), a = GOLF.aim, along = gx * Math.sin(a) + gz * Math.cos(a), cross = -(gx * -Math.cos(a) + gz * Math.sin(a));
+      t = `Read: ${Math.abs(along) < 0.003 ? 'flat' : along > 0 ? 'uphill ' + (along * 100).toFixed(1) + '%' : 'downhill ' + (-along * 100).toFixed(1) + '%'} · ${Math.abs(cross) < 0.003 ? 'straight' : 'breaks ' + (cross > 0 ? 'right' : 'left') + ' (' + (Math.abs(cross) * 100).toFixed(1) + '% side slope)'}`; } if ($('#gDist').textContent !== t) $('#gDist').textContent = t; if ($('#gLast').textContent !== (GOLF.last || '')) $('#gLast').textContent = GOLF.last || ''; }
+  if (HM.open && (HM.tick = (HM.tick || 0) + 1) % 6 === 0) drawHoleMap();
   const cl = putt ? 'Putter' : `${c[0]} · ${c[1]} yds`; if ($('#gClub').textContent !== cl) $('#gClub').textContent = cl;
-  const pw = GOLF.sw ? (GOLF.sw.t < 1 ? GOLF.sw.t : 2 - GOLF.sw.t) : 0; $('#gPowM').style.width = (pw * 100).toFixed(1) + '%';
-  const need = putt ? 0.5 : clamp(d / (c[1] / YD * (GOLF.lie === 'rough' ? 0.82 : 1)), 0, 1); $('#gNeed').style.left = (need * 100).toFixed(1) + '%';
-  $('#gSwing').textContent = GOLF.sw ? 'Hit! (Space)' : putt ? 'Putt (Space)' : 'Swing (Space)'; $('#gSwing').disabled = GOLF.phase !== 'address';
+
+
   { const show = GOLF.phase === 'address' || GOLF.phase === 'fly'; if (show !== SWP.show) { SWP.show = show; $('#swingPad').classList.toggle('hide', !show); } if (show) padDraw(); }
 }
 
@@ -1080,6 +1226,14 @@ function plantTrees() {
     const stride = quality === 'high' ? 1 : 2;
     for (let i = 0; i < D.TT.length; i += 4 * stride) { const x = D.TT[i], z = D.TT[i + 1]; if (Math.abs(x - ST.x) < 130 && Math.abs(z - ST.z) < 140 && bowlS(x - ST.x, z - ST.z) < 1.05) continue; add(x, z, D.TT[i + 3] === 1 || hash(i * 3 + 1) < 0.16, D.TT[i + 2]); }
   } else for (let i = 0; i < D.T.length; i += 2) add(D.T[i], D.T[i + 1], hash(i) < 0.28);
+  if (GD) { // golf course surroundings
+    const RG = new Set(), key = (x, z) => Math.floor(x / 6) + ',' + Math.floor(z / 6);
+    for (const r of D.R) { if (r[0] > 5 && r[0] !== 9) continue; for (let i = 1; i < r.length - 2; i += 2) { const ax = r[i], az = r[i + 1], bx = r[i + 2], bz = r[i + 3], L = Math.hypot(bx - ax, bz - az); if (Math.max(ax, bx) < GBB.x0 - 60 || Math.min(ax, bx) > GBB.x1 + 60 || Math.max(az, bz) < GBB.z0 - 60 || Math.min(az, bz) > GBB.z1 + 60) continue; for (let t = 0; t <= L; t += 3) RG.add(key(ax + (bx - ax) * t / L, az + (bz - az) * t / L)); } }
+    const roadNear = (x, z) => { const i = Math.floor(x / 6), j = Math.floor(z / 6); for (let a = -1; a <= 1; a++) for (let b2 = -1; b2 <= 1; b2++) if (RG.has((i + a) + ',' + (j + b2))) return true; return false; };
+    for (const t of GD.trees || []) if (t[1] > 2321 && !roadNear(t[0], t[1])) add(t[0], t[1], hash(t[0] * 7 + t[1]) < 0.3, t[2]);
+    const f = GD.course, n = f.length - 1;
+    for (let i = 0; i < n; i++) { const [ax, az] = f[i], [bx, bz] = f[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 1) continue; let nx = (bz - az) / L, nz = -(bx - ax) / L; const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (pip(GD.courseF, mx + nx * 3, mz + nz * 3)) { nx = -nx; nz = -nz; }
+      for (let d = 0; d < L; d += 6.5) for (const off of [3, 9, 16]) { const hj = hash(i * 977 + d * 13 + off), x = ax + (bx - ax) * d / L + nx * (off + hj * 3), z = az + (bz - az) * d / L + nz * (off + hj * 3); if (roadNear(x, z) || pip(GD.courseF, x, z)) continue; add(x, z, hj < 0.45, 12 + hj * 8); } } }
   if (!realTrees) {
   seed = 99;
   for (const f of parks) {
@@ -1115,7 +1269,7 @@ function plantTrees() {
     for (const [list, geo, m] of [[bA, bareA, mat], [bB, bareB, mat], [bare, twigG, twigMat], [pine, pineG, mat]]) {
       if (!list.length) continue;
       const im = new THREE.InstancedMesh(geo, m, list.length);
-      list.forEach((t, i) => { const h = hash(Math.floor(t[0] * 13 + t[1] * 7)); e.set(0, h * 6.28, 0); q.setFromEuler(e); let sc = t[3] ? clamp(t[3] / 10, 0.45, 3) : 0.85 + h * 0.8; if (t[2] && t[3]) sc *= 0.95; s.set(sc * (0.92 + hash(i + 5) * 0.16), sc, sc * (0.92 + hash(i + 9) * 0.16)); v.set(t[0], courseH(t[0], t[1]), t[1]); m4.compose(v, q, s); im.setMatrixAt(i, m4); });
+      list.forEach((t, i) => { const h = hash(Math.floor(t[0] * 13 + t[1] * 7)); e.set(0, h * 6.28, 0); q.setFromEuler(e); let sc = t[3] ? clamp(t[3] / 10, 0.45, 3) : 0.85 + h * 0.8; if (t[2] && t[3]) sc *= 0.95; s.set(sc * (0.92 + hash(i + 5) * 0.16), sc, sc * (0.92 + hash(i + 9) * 0.16)); v.set(t[0], courseH(t[0], t[1]) - 0.2, t[1]); m4.compose(v, q, s); im.setMatrixAt(i, m4); });
       im.castShadow = true; im.computeBoundingSphere(); if (!ch.tgrp) { ch.tgrp = new THREE.Group(); scene.add(ch.tgrp); } ch.tgrp.add(im); total += list.length;
     }
   }
@@ -4457,6 +4611,7 @@ addEventListener('keydown', e => {
   if (state === 'play' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'Escape' || (e.code === 'KeyL' && state === 'todo')) { if (state === 'todo') { closeTodo(); return; } }
   if (e.code === 'Escape' && state === 'luca') { closeLuca(); return; }
+  if (e.code === 'Escape' && HM.open) { holeMapOpen(false); return; }
   if (e.code === 'Escape' && state === 'golfpick') { $('#golfPick').classList.add('hide'); state = 'play'; return; }
   if (e.code === 'Escape' && state === 'golfcard') { golfNext(); return; }
   if (e.code === 'Escape' && state === 'play' && !$('#golfCard').classList.contains('hide')) { $('#golfCard').classList.add('hide'); return; }
@@ -4470,11 +4625,12 @@ addEventListener('keydown', e => {
   if ((e.code === 'Digit1' || e.code === 'Digit2') && ROOMS.cur && ROOMS.cur.actions) { const a = ROOMS.cur.actions()[e.code === 'Digit1' ? 0 : 1]; if (a) a[1](); }
   if (e.code === 'KeyQ' && SHOOT.on) SHOOT.quit();
   if (GOLF.on) {
-    if (e.code === 'Space') return golfSwing();
-    if (GOLF.phase === 'address' && !GOLF.sw && (e.code === 'KeyW' || e.code === 'ArrowUp')) { GOLF.club = Math.max(0, GOLF.club - 1); return; }
-    if (GOLF.phase === 'address' && !GOLF.sw && (e.code === 'KeyS' || e.code === 'ArrowDown')) { GOLF.club = Math.min(PUTTER, GOLF.club + 1); return; }
+    if (e.code === 'Space') { if (GOLF.phase === 'address') toast('Swing on the pad at right: press, pull down, then push up through the ball.', 2.5); return; }
+    if (GOLF.phase === 'address' && !SWP.ph && (e.code === 'KeyW' || e.code === 'ArrowUp')) { GOLF.club = Math.max(0, GOLF.club - 1); if (!GOLF.manualAim) GOLF.aim = smartAim(); return; }
+    if (GOLF.phase === 'address' && !SWP.ph && (e.code === 'KeyS' || e.code === 'ArrowDown')) { GOLF.club = Math.min(PUTTER, GOLF.club + 1); if (!GOLF.manualAim) GOLF.aim = smartAim(); return; }
     if (e.code === 'KeyQ') return golfStepAway();
     if (e.code === 'KeyC') return golfCard(false);
+    if (e.code === 'KeyX') return holeMapOpen();
   }
   if (e.code === 'Space' && SHOOT.on) SHOOT.fire();
   if (e.code === 'KeyR') webFire();
@@ -4609,9 +4765,10 @@ for (const [id, d] of [['#shL', -0.06], ['#shR', 0.06]]) { let iv = null; const 
 $('#buzzWater').onclick = () => { if (state === 'play') drinkWater(); };
 // golf buttons
 $('#gCart').onclick = () => golfBegin('cart'); $('#gWalk').onclick = () => golfBegin('walk'); $('#gPickNo').onclick = () => { $('#golfPick').classList.add('hide'); if (state === 'golfpick') state = 'play'; };
-$('#gSwing').onclick = e => { e.stopPropagation(); golfSwing(); };
-$('#gUp').onclick = e => { e.stopPropagation(); if (GOLF.phase === 'address' && !GOLF.sw) GOLF.club = Math.max(0, GOLF.club - 1); };
-$('#gDn').onclick = e => { e.stopPropagation(); if (GOLF.phase === 'address' && !GOLF.sw) GOLF.club = Math.min(PUTTER, GOLF.club + 1); };
+
+$('#gUp').onclick = e => { e.stopPropagation(); if (GOLF.phase === 'address' && !SWP.ph) { GOLF.club = Math.max(0, GOLF.club - 1); if (!GOLF.manualAim) GOLF.aim = smartAim(); } };
+$('#gDn').onclick = e => { e.stopPropagation(); if (GOLF.phase === 'address' && !SWP.ph) { GOLF.club = Math.min(PUTTER, GOLF.club + 1); if (!GOLF.manualAim) GOLF.aim = smartAim(); } };
+$('#gReAim').onclick = e => { e.stopPropagation(); if (GOLF.phase === 'address') { GOLF.aim = smartAim(); GOLF.manualAim = false; } };
 for (const [id, k] of [['#gL', 'KeyA'], ['#gR', 'KeyD']]) { const b = $(id); b.addEventListener('pointerdown', e => { e.stopPropagation(); keys.add(k); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => keys.delete(k)); }
 $('#gCardB').onclick = e => { e.stopPropagation(); golfCard(false); };
 $('#gQuit').onclick = e => { e.stopPropagation(); golfQuit(); toast('Round over. Come back to the 1st tee any time.', 3); };
@@ -4645,7 +4802,7 @@ async function boot() {
     if (!renderer.capabilities.isWebGL2 && !renderer.getContext()) throw new Error('WebGL is not available');
     await step(0.05, 'Downloading Ann Arbor…');
     const res = await fetch('data.json'); if (!res.ok) throw new Error('Could not load campus data (' + res.status + ')');
-    D = await res.json(); D.N = D.N.map(n => n === 'Delta Kappa Epsilon' ? 'Pi Kappa Alpha' : n); NAMES = D.N; await loadGolf();
+    D = await res.json(); D.N = D.N.map(n => n === 'Delta Kappa Epsilon' ? 'Pi Kappa Alpha' : n === 'Delta Chi' ? 'Zeta Beta Tau' : n); NAMES = D.N; await loadGolf();
     await step(0.35, 'Plowing the roads…'); buildGround();
     await step(0.5, 'Raising 11,000 buildings…');
     wallMats = { plain: new THREE.MeshLambertMaterial({ vertexColors: true }) }; for (const [k, t] of Object.entries(FAC)) wallMats[k] = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(0.9, 0.9) });
@@ -4679,7 +4836,7 @@ async function boot() {
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     if (GD && store.get('mq.golfNew', 0) < 3 && !DID.has('golf_round')) { $('#newGolf').classList.remove('hide'); track('new_golf_popup_shown', {}); }
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { GOLF, SWP, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
