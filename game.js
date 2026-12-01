@@ -3095,11 +3095,11 @@ function buildBlimpy() { // Krazy Jim's Blimpy Burger: a tiny grill counter wher
 function buildFratParty() { // a Greek Row house on a game-day Saturday: dance floor, DJ, cornhole in the back, a crowd in maize and blue
   const gk = greek.filter(g => Math.hypot(g.x - 700, g.z - 380) < 600).sort((a, b) => Math.hypot(a.x - (landmarks['Greek Row'] || a).x, a.z - (landmarks['Greek Row'] || a).z) - Math.hypot(b.x - (landmarks['Greek Row'] || b).x, b.z - (landmarks['Greek Row'] || b).z));
   let at = openFront('Pi Kappa Alpha') || frontEdge('Pi Kappa Alpha', 1, 0, 6), house = at ? 'Pi Kappa Alpha' : null; if (!at) for (const g of gk) { const e = openFront(g.name); if (e) { at = e; house = g.name; break; } } if (!at) return;
-  const PIKE = house === 'Pi Kappa Alpha', HN = PIKE ? 'Pike' : house;
+  const PIKE = house === 'Pi Kappa Alpha', HN = PIKE ? 'Frat' : house;
   const W = 18, L = 14, H = 3.2;
   const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#efe7d8'; c.fillRect(0, 0, w, h); c.fillStyle = '#5a3a22'; c.fillRect(0, h * 0.7, w, h * 0.3); for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#7a1f2b' : '#c8a24a'; c.fillRect(10 + i * 40, 18, 30, 40); } });
   const r = roomShell('Greek Row party', 4000, -3200, W, L, H, wt, 0x6b4a2e, 0xf0ead8);
-  r.name = PIKE ? 'the Pike house party' : HN + ' (party)'; r.at = at; r.hemi = 0.45; r.amb = 0.2; r.spawn = [0, L / 2 - 3.6, Math.PI]; r.hello = 'Game-day party at ' + (PIKE ? 'Pike' : house) + '. Music is loud, everyone is in maize. Dance (E), grab a beer from the keg, play beer pong or cornhole.'; r.bye = 'Back out onto Greek Row.';
+  r.name = PIKE ? 'the Frat Party' : HN + ' (party)'; r.at = at; r.hemi = 0.45; r.amb = 0.2; r.spawn = [0, L / 2 - 3.6, Math.PI]; r.hello = 'Game-day party at ' + (PIKE ? 'the frat house' : house) + '. Music is loud, everyone is in maize. Dance (E), grab a beer from the keg, play beer pong or cornhole.'; r.bye = 'Back out onto Greek Row.';
   const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
   const letters = greekLetters(house) || 'ΑΒΓ'; const lt = textPanel(3.6, 1.2, letters, 'rgba(0,0,0,0)', '#ffcb05', '700 90px "Times New Roman", serif'); lt.material.transparent = true; lt.position.set(0, 2.2, -L / 2 + 0.06); g.add(lt);
   const dj = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1, 0.8), lam(0x1a1a1a)); dj.position.set(0, 0.5, -L / 2 + 1.2); g.add(dj); boxSolid(r, -1.2, -L / 2 + 0.8, 1.2, -L / 2 + 1.6, 1);
@@ -3121,15 +3121,15 @@ function buildFratParty() { // a Greek Row house on a game-day Saturday: dance f
     const fr = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.6, 0.2), lam(0xf2ede2)); fr.position.y = 1.3; dg.add(fr);
     const op = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.2), new THREE.MeshBasicMaterial({ color: 0xffb040 })); op.position.set(0, 1.1, 0.11); dg.add(op);
     const dr = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.2, 1.1), lam(0x00274c)); dr.position.set(0.62, 1.1, 0.6); dg.add(dr);
-    const ban = textPanel(3.2, 0.7, PIKE ? 'ΠΚΑ · GAME DAY' : 'GAME DAY PARTY', '#7a1f2b', '#e8c45a', '700 64px Oswald, Impact, sans-serif'); ban.position.set(0, 3.1, 0.14); dg.add(ban);
+    const ban = textPanel(3.2, 0.7, PIKE ? 'FRAT PARTY · GAME DAY' : 'GAME DAY PARTY', '#7a1f2b', '#e8c45a', '700 64px Oswald, Impact, sans-serif'); ban.position.set(0, 3.1, 0.14); dg.add(ban);
     const lp = new THREE.PointLight(0xffc070, 6, 9, 1.6); lp.position.set(0, 2.4, 1); dg.add(lp);
     for (const sx of [-1.2, 1.2]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.045, 0.12, 8), lam(0xd01818)); cup.position.set(sx, 0.06, 0.8 + Math.abs(sx) * 0.3); dg.add(cup); } }
   const doorAt = { x: at.px + at.nx * 1.6 + at.nz * 2.2, z: at.pz + at.nz * 1.6 - at.nx * 2.2 };
   { const tx = at.nz, tz = -at.nx, lx = at.px + tx * 3.3 + at.nx * 1.3, lz = at.pz + tz * 3.3 + at.nz * 1.3;
     const luca = makePerson({ build: 'classic', skin: 0xf3d2b8, hairStyle: 'short', hair: 0x6b4428, coat: 0x7a1f2b, pants: 0x1e1e22, hat: 'none', scarf: false, name: 'Luca' }); luca.position.set(lx, 0, lz); luca.rotation.y = Math.atan2(at.nx, at.nz); scene.add(luca); LUCA.mesh = luca; }
   LUCA.room = r;
-  interactables.push({ x: doorAt.x, z: doorAt.z, r: 3.2, label: PIKE ? 'Talk to Luca at the Pike door' : 'Go into the party at ' + house, act: () => PIKE ? lucaChoice() : enterRoom(r) });
-  landmarks['Greek Row party'] = { x: doorAt.x + at.nx * 1.2, z: doorAt.z + at.nz * 1.2, label: 'Frat party' };
+  interactables.push({ x: doorAt.x, z: doorAt.z, r: 3.2, label: PIKE ? 'Talk to Luca at the Frat Party door' : 'Go into the party at ' + house, act: () => PIKE ? lucaChoice() : enterRoom(r) });
+  landmarks['Greek Row party'] = { x: doorAt.x + at.nx * 1.2, z: doorAt.z + at.nz * 1.2, label: 'Frat Party' };
   // a keg and a beer pong table
   const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 14), new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.8, roughness: 0.3 })); keg.position.set(-W / 2 + 0.9, 0.3 + 0.3, -4.5); g.add(keg);
   const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.4, 0.3, 14), lam(0x2a5aa8)); tub.position.set(-W / 2 + 0.9, 0.15, -4.5); g.add(tub); boxSolid(r, -W / 2 + 0.4, -5, -W / 2 + 1.4, -4, 0.9);
@@ -3148,7 +3148,7 @@ function buildFratParty() { // a Greek Row house on a game-day Saturday: dance f
 const LUCA = { mesh: null, room: null, ok: false, fails: 0 };
 const SHOOT = { on: false, fly: false, start: null, fire: null, quit: null };
 const LUCA_BLUFFS = [
-  ['“My older brother was Pike. I’m a legacy, bro.”', 0.55, ['Luca squints. “Legacy, huh? …Yeah, you’ve got the family face. Go ahead.”', 'Luca: “Every guy tonight is a legacy. Nice try.”']],
+  ['“My older brother was in the frat. I’m a legacy, bro.”', 0.55, ['Luca squints. “Legacy, huh? …Yeah, you’ve got the family face. Go ahead.”', 'Luca: “Every guy tonight is a legacy. Nice try.”']],
   ['“I’m on the list. Check again.”', 0.4, ['Luca scrolls his phone for a long time. “…Huh. Must’ve missed you. You’re good.”', 'Luca: “There’s no list, man. I just made that up.”']],
   ['“I’m the DJ’s cousin. He needs his charger.”', 0.5, ['You hold up a random phone charger. Luca shrugs. “Hurry up, he’s at 3%.”', 'Luca: “The DJ is an only child. I asked.”']],
   ['Start a “GO BLUE!” chant', 0.35, ['Luca can’t help himself. “GO BLUE!” He high-fives you right through the door.', 'Luca chants along, then blocks the door again. “Still need five names.”']],
@@ -3156,7 +3156,7 @@ const LUCA_BLUFFS = [
 function lucaChoice() {
   if (LUCA.ok) { toast('Luca nods. “You again. Go on in.”', 2.5); return enterRoom(LUCA.room); }
   state = 'luca'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock();
-  $('#lucaB').textContent = 'Luca, the door guy at Pike, crosses his arms. “Brothers and friends only. Name five brothers and you’re in.”';
+  $('#lucaB').textContent = 'Luca, the door guy at the frat, crosses his arms. “Brothers and friends only. Name five brothers and you’re in.”';
   const ins = document.querySelectorAll('#lucaNames input'); ins.forEach(i => { i.value = ''; }); $('#lucaMsg').textContent = '';
   const bl = $('#lucaBluffs'); bl.innerHTML = ''; LUCA_BLUFFS.forEach(([line, p, res], i) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Bluff: ' + line; b.onclick = () => lucaBluff(i); bl.appendChild(b); });
   $('#luca').classList.remove('hide'); setTimeout(() => ins[0] && ins[0].focus(), 50);
@@ -3526,7 +3526,7 @@ const MISSIONS = [
   ], reward: 'Union food and a Blimpy quad. You know where the real food is.' },
   { id: 'weekend', title: 'Saturday in Ann Arbor', steps: [
     { txt: 'Make 6 of 10 free throws at Crisler Center', at: () => landmarks['Crisler Center'], ev: 'hoops' },
-    { txt: 'Dance at the party on Greek Row', at: () => landmarks['Greek Row party'], ev: 'party' },
+    { txt: 'Dance at the Frat Party on Greek Row', at: () => landmarks['Greek Row party'], ev: 'party' },
     { txt: 'Type a note on the typewriter at Literati', at: () => landmarks['Literati Bookstore'], ev: 'typewriter' },
   ], reward: 'Hoops, a party and a bookstore. A perfect Ann Arbor Saturday.' },
   { id: 'culture', title: 'Culture night', steps: [
@@ -4133,7 +4133,7 @@ const ACTS = [
   { k: 'block_m_photo', name: 'Photo at the stadium Block M', d: 'The big granite M by the Big House.', at: atInter(/Take a photo at the Block M/) },
   { k: 'daily', name: 'Grab a Michigan Daily', d: 'Newsstands all over campus.', at: atInter(/Grab a Michigan Daily/) },
   { k: 'bike', name: 'Ride your bike', d: 'Press B anywhere to call it.', at: null },
-  { k: 'beer', name: 'Grab a beer', d: 'Buy one at Rick’s or Charley’s, or hit the keg at the Greek Row party. Water sobers you up.', at: () => landmarks["Rick's American Cafe"] },
+  { k: 'beer', name: 'Grab a beer', d: 'Buy one at Rick’s or Charley’s, or hit the keg at the Frat Party. Water sobers you up.', at: () => landmarks["Rick's American Cafe"] },
   { k: 'shop', name: 'Visit real Ann Arbor businesses', d: 'Walk up to any storefront sign on State, South U or Main.', at: () => landmarks['Nickels Arcade'] || { x: -205, z: -235 } },
 ];
 function leaveInsideNow() { if (SHOOT.on) SHOOT.quit();
@@ -4144,7 +4144,7 @@ function goTo(p, msg) { if (!p) return; closeTodo(); fade(() => { leaveInsideNow
 function todoRows() {
   if (TODO.tab === 'in') {
     const rows = [{ name: "Rick's American Cafe", d: 'Wait in line or skip it for $20, then dance downstairs.', done: achieved.has("Got into Rick's"), go: () => goTo(RICKS.door && { x: RICKS.door.x + RICKS.at.nx * 2, z: RICKS.door.z + RICKS.at.nz * 2 }, "Rick's. Talk to the bouncer (E).") }];
-    for (const r of Object.values(ROOMS.list)) { if (!r.at || !r.name) continue; const nm = r.name.replace(/^the /, 'The ').replace(/ \(party\)$/, ' party (Pike house)');
+    for (const r of Object.values(ROOMS.list)) { if (!r.at || !r.name) continue; const nm = r.name.replace(/^the /, 'The ').replace(/ \(party\)$/, ' party (frat house)');
       rows.push({ name: nm, d: (ROOM_BLURB.find(([re]) => re.test(r.name)) || [0, ''])[1], done: achieved.has('Went into ' + r.name), go: () => { closeTodo(); leaveInsideNow(); enterRoom(r); } }); }
     return rows;
   }
@@ -4418,7 +4418,7 @@ function frame() {
   if ((hudT -= dt) < 0) {
     hudT = 0.25; updateFFUI();
     const pl = placeAt(me.pos.x, me.pos.z), dist = districtAt(me.pos.x, me.pos.z);
-    { const ins = insideName(), lb = $('#leaveBtn'); if (ins) { $('#locA').textContent = ins; $('#locB').textContent = 'Inside · ' + districtAt(mapPos().x, mapPos().z); } else { $('#locA').textContent = pl || dist; $('#locB').textContent = pl ? dist : 'Ann Arbor, Michigan'; }
+    { const ins = insideName(), lb = $('#leaveBtn'); if (ins) { $('#locA').textContent = ins; $('#locB').textContent = 'Inside · ' + districtAt(mapPos().x, mapPos().z); } else { $('#locA').textContent = (pl === 'Pi Kappa Alpha' ? 'Frat House' : pl) || dist; $('#locB').textContent = pl ? dist : 'Ann Arbor, Michigan'; }
       { const ra = $('#roomActs'), acts = (ROOMS.cur && ROOMS.cur.actions && state === 'play') ? ROOMS.cur.actions() : [], key = acts.map(a => a[0]).join('|'); if (ra.dataset.k !== key) { ra.dataset.k = key; ra.innerHTML = ''; for (const [l, fn] of acts) { const b = document.createElement('button'); b.textContent = l; b.onclick = fn; ra.appendChild(b); } } }
       lb.classList.toggle('hide', !ins || state !== 'play'); if (ins) { const t = '⟵ Leave ' + ins; if (lb.textContent !== t) lb.textContent = t; } }
     { const cr = curRoom(), area = cr ? (cr.id || "Rick's American Cafe") : (pl || dist); if (area !== AN.pend) { AN.pend = area; AN.pendT = 0; } else if ((AN.pendT += 0.25) >= 3 && AN.area !== area) { AN.area = area; track('area_entered', { area, district: cr ? 'Inside' : dist }); } }
