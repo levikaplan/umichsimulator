@@ -671,18 +671,18 @@ const ROAD_STYLE = { 1: [15, 0x6b7178, .14], 2: [12.5, 0x6e747b, .14], 3: [10, 0
 const parks = [], woods = [];
 function buildGround() {
   const W = WB.x1 - WB.x0 + 3000, H = WB.z1 - WB.z0 + 3000;
-  const g = new THREE.PlaneGeometry(W, H, 1, 1); g.rotateX(-Math.PI / 2);
+  const g = new THREE.PlaneGeometry(W, H, 96, 96); g.rotateX(-Math.PI / 2); // subdivided: one huge quad has imprecise depth and flickers through the roads
   snowTex.repeat.set(W / 14, H / 14);
-  const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xf1f4f8, map: snowTex }));
+  const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xf1f4f8, map: snowTex, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 8 }));
   ground.position.set((WB.x0 + WB.x1) / 2, 0, (WB.z0 + WB.z1) / 2);
   ground.receiveShadow = true; scene.add(ground);
 
-  const acc = new Acc(false);
+  const acc = new Acc(false), accA = new Acc(false);
   for (const a of D.A) {
     const k = a[0], st = AREA_STYLE[k]; if (!st) continue;
     const f = a.slice(2);
     { const [ax, az] = centroid(f); if (Math.abs(ax - ST.x) < 130 && Math.abs(az - ST.z) < 140 && bowlS(ax - ST.x, az - ST.z) < 1.05) continue; }
-    flatPoly(acc, f, st[1], C(st[0]));
+    flatPoly(accA, f, st[1], C(st[0]));
     if (k === 5 && Math.abs(ringArea(f)) > 300) parks.push(f);
     if (k === 4) woods.push(f);
     if (a[1] >= 0 && (k === 5 || k === 4 || k === 1 || k === 3)) { const [x, z] = centroid(f); namedAreas.push({ name: NAMES[a[1]], f, x, z, area: Math.abs(ringArea(f)) }); }
@@ -700,6 +700,8 @@ function buildGround() {
   }
   const m = new THREE.Mesh(acc.geo(), new THREE.MeshLambertMaterial({ vertexColors: true }));
   m.receiveShadow = true; scene.add(m);
+  const mA = new THREE.Mesh(accA.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })); // areas under the roads
+  mA.receiveShadow = true; scene.add(mA);
 }
 const namedAreas = [], roadsForTrees = [], paths = [];
 
