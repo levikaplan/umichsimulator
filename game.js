@@ -2611,20 +2611,20 @@ function buildGreenwood() {
     const m = makePerson(randomLook(7700 + i)); m.position.set(x, gy(x, z), z); m.rotation.y = hash(i * 4.4) * Math.PI * 2; g.add(m);
     const el = m.userData.elbows && m.userData.elbows[1]; if (el) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.13, 8), cupM); cup.position.set(0, -0.36, 0.07); el.add(cup); }
     GW.crowd.push({ mesh: m, mode: hash(i * 6.1) < 0.35 ? 'celebrate' : 'walk', ph: hash(i) * 6 }); }
-  // the Supreme Chancellor of Greenwood, on the porch of 945 Greenwood (brown hair)
+  // the Supreme Chancellor of Greenwood, on his porch up the street (brown hair)
   const porchAt = (hx, hz) => { let bp = null, bd = 1e9; for (const pc of GW.porches) { const [cx, cz] = centroid(D.B[pc.bi].slice(6)), d = Math.hypot(cx - hx, cz - hz); if (d < bd) { bd = d; bp = pc; } } return bd < 12 ? bp : null; };
-  const c945 = porchAt(117, 812), p821 = porchAt(-2, 884);
+  const chanPorch = porchAt(117, 812), rubinPorch = porchAt(-2, 884);
   const spot = (pc, fx, fz) => pc ? { x: pc.top.x, z: pc.top.z, y: pc.top.y, face: pc.top.face } : { x: fx, z: fz, y: gy(fx, fz), face: 0 };
-  { const s0 = spot(c945, 117, 818); const m = makePerson({ build: 'classic', skin: 0xf1cfb4, hairStyle: 'short', hair: 0x6b4428, coat: NAVY, pants: 0x3a3f47, hat: 'none', scarf: true, mitten: MAIZE });
+  { const s0 = spot(chanPorch, 117, 818); const m = makePerson({ build: 'classic', skin: 0xf1cfb4, hairStyle: 'short', hair: 0x6b4428, coat: NAVY, pants: 0x3a3f47, hat: 'none', scarf: true, mitten: MAIZE });
     m.position.set(s0.x, s0.y, s0.z); m.rotation.y = s0.face; g.add(m); GW.chan = { mesh: m, ...s0 };
-    const tag = nameSprite('The Supreme Chancellor', 'of Greenwood · 945 Greenwood'); tag.scale.set(3.4, 0.85, 1); tag.position.set(s0.x, s0.y + 2.6, s0.z); g.add(tag);
+    const tag = nameSprite('Supreme Chancellor', 'of Greenwood'); tag.scale.set(3.4, 0.85, 1); tag.position.set(s0.x, s0.y + 2.6, s0.z); g.add(tag);
     interactables.push({ x: s0.x + Math.sin(s0.face) * 1.6, z: s0.z + Math.cos(s0.face) * 1.6, r: 2.6, label: 'Talk to the Supreme Chancellor of Greenwood', act: talkChancellor });
     landmarks['Supreme Chancellor of Greenwood'] = { x: s0.x, z: s0.z, minor: true }; }
-  { const s1 = spot(p821, -6, 880); const m = makePerson({ build: 'classic', skin: 0xe8c3a0, hairStyle: 'short', hair: 0x1d1612, coat: 0x2f3a46, pants: 0x4a5a70, hat: 'maize', scarf: false, mitten: 0x1d1d1f });
+  { const s1 = spot(rubinPorch, -6, 880); const m = makePerson({ build: 'classic', skin: 0xe8c3a0, hairStyle: 'short', hair: 0x1d1612, coat: 0x2f3a46, pants: 0x4a5a70, hat: 'maize', scarf: false, mitten: 0x1d1d1f });
     m.position.set(s1.x, s1.y, s1.z); m.rotation.y = s1.face; g.add(m); GW.rubin = { mesh: m, ...s1 };
-    const tag = nameSprite('Rubin', '821 Packard'); tag.scale.set(2.6, 0.65, 1); tag.position.set(s1.x, s1.y + 2.55, s1.z); g.add(tag);
+    const tag = nameSprite('Rubin', 'End of Greenwood'); tag.scale.set(2.6, 0.65, 1); tag.position.set(s1.x, s1.y + 2.55, s1.z); g.add(tag);
     interactables.push({ x: s1.x + Math.sin(s1.face) * 1.6, z: s1.z + Math.cos(s1.face) * 1.6, r: 2.6, label: 'Talk to Rubin', act: talkRubin });
-    landmarks['Rubin · 821 Packard'] = { x: s1.x, z: s1.z, minor: true }; }
+    landmarks['Rubin'] = { x: s1.x, z: s1.z, minor: true }; }
   landmarks['Greenwood Block Party'] = { x: 92, z: 826 };
 }
 function gwGiveParm(on) {
@@ -2634,21 +2634,20 @@ function gwGiveParm(on) {
   GW.hand.visible = on; GW.parm = on;
 }
 function talkChancellor() { act('gw_chancellor');
-  if (GW.parm) return toast('Supreme Chancellor: “Why are you still here? Rubin is waiting at 821 Packard, end of the street. Do not let it get soggy.”', 5);
+  if (GW.parm) return toast('Supreme Chancellor: “Why are you still here? Rubin is waiting on his porch at the end of the street. Do not let it get soggy.”', 5);
   if (GW.chanCool > 0) return toast('Supreme Chancellor: “Greenwood thanks you for your service. The kitchen is closed. For now.”', 4);
-  gwGiveParm(true); toast('The Supreme Chancellor of Greenwood hands you a tray of chicken parm. “Take this to Rubin at 821 Packard, end of Greenwood. Hurry, it’s still crispin.”', 6);
+  gwGiveParm(true); toast('The Supreme Chancellor of Greenwood hands you a tray of chicken parm. “Take this to Rubin. He’s on his porch at the end of Greenwood. Hurry, it’s still crispin.”', 6);
   if (typeof missionEvent === 'function') missionEvent('gw_parm');
 }
 function talkRubin() {
-  if (!GW.parm) return toast('Rubin: “Have you seen the Supreme Chancellor? 945 Greenwood. He owes me a chicken parm.”', 4.5);
-  if (GW.rubinT > 0) return;
-  gwGiveParm(false); GW.chanCool = 20; GW.rubinT = 5.5; toast('Rubin: “Gahhh, is that chicken parm?”', 3); act('gw_parm');
-  setTimeout(() => { toast('Rubin: “Yup, you can just tell the way that thing’s crispin.”', 4.5); setCash(cash + 10);
-    if (!achieved.has('Chicken parm delivered')) { achieved.add('Chicken parm delivered'); store.set('mq.ach', [...achieved]); } }, 2700);
+  if (GW.rubinT > 0 && performance.now() - GW.rubinAt < 6000) return; // mid-reaction: let him finish
+  if (!GW.parm) return toast(GW.fed ? 'Rubin: “Yup, you can just tell the way that thing’s crispin.”' : 'Rubin: “Have you seen the Supreme Chancellor? He’s up the street. He owes me a chicken parm.”', 4.5);
+  gwGiveParm(false); GW.fed = true; GW.chanCool = 20; GW.rubinT = 6; GW.rubinLine = 0; GW.rubinAt = performance.now(); toast('Rubin: “Gahhh, is that chicken parm?”', 3.2); act('gw_parm'); setCash(cash + 10);
+  if (!achieved.has('Chicken parm delivered')) { achieved.add('Chicken parm delivered'); store.set('mq.ach', [...achieved]); }
 }
 function updateGreenwood(dt) {
   if (!GW.built) return; const d = Math.hypot(me.pos.x - 90, me.pos.z - 840), near = d < 300; GW.grp.visible = near; if (!near) return;
-  if (GW.chanCool > 0) GW.chanCool -= dt; if (GW.rubinT > 0) GW.rubinT -= dt;
+  if (GW.chanCool > 0) GW.chanCool -= dt; if (GW.rubinT > 0) { GW.rubinT -= dt; if (GW.rubinLine === 0 && performance.now() - GW.rubinAt > 2800) { GW.rubinLine = 1; toast('Rubin: “Yup, you can just tell the way that thing’s crispin.”', 5); } }
   if (d < 160) for (const c of GW.crowd) { c.ph += dt; animatePerson(c.mesh, 0, dt, c.mode); }
   for (const [o, k] of [[GW.chan, 'c'], [GW.rubin, 'r']]) { if (!o) continue; const dd = Math.hypot(me.pos.x - o.x, me.pos.z - o.z); if (dd > 60) continue;
     const want = dd < 7 ? Math.atan2(me.pos.x - o.x, me.pos.z - o.z) : o.face; let a = want - o.mesh.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); o.mesh.rotation.y += a * Math.min(1, dt * 4);
@@ -4723,7 +4722,7 @@ const ACTS = [
   { k: 'daily', name: 'Grab a Michigan Daily', d: 'Newsstands all over campus.', at: atInter(/Grab a Michigan Daily/) },
   { k: 'bike', name: 'Ride your bike', d: 'Press B anywhere to call it.', at: null },
   { k: 'gw_keg', name: 'Greenwood Block Party', d: 'The whole street is out: kegs on the lawns, beer pong, music on the porches.', at: () => ({ x: -12, z: 878 }) },
-  { k: 'gw_parm', name: 'Chicken parm run', d: 'The Supreme Chancellor of Greenwood (945 Greenwood) has a delivery for Rubin at 821 Packard.', at: () => GW.chan && { x: GW.chan.x + Math.sin(GW.chan.face) * 3, z: GW.chan.z + Math.cos(GW.chan.face) * 3 } },
+  { k: 'gw_parm', name: 'Chicken parm run', d: 'The Supreme Chancellor of Greenwood has a delivery for Rubin, on his porch at the end of the street.', at: () => GW.chan && { x: GW.chan.x + Math.sin(GW.chan.face) * 3, z: GW.chan.z + Math.cos(GW.chan.face) * 3 } },
   { k: 'beer', name: 'Grab a beer', d: 'Buy one at Rick’s or Charley’s, or hit the keg at the Frat Party. Water sobers you up.', at: () => landmarks["Rick's American Cafe"] },
   { k: 'shop', name: 'Visit real Ann Arbor businesses', d: 'Walk up to any storefront sign on State, South U or Main.', at: () => landmarks['Nickels Arcade'] || { x: -205, z: -235 } },
 ];
