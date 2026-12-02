@@ -377,13 +377,22 @@ function golfHit(pw, path) {
   const a = GOLF.aim + err, Rx = -Math.cos(a), Rz = Math.sin(a);
   if (!putt) for (let k = 0; k < 2; k++) { const lx = b.x + Math.sin(a) * dist + Rx * curve, lz = b.z + Math.cos(a) * dist + Rz * curve; dist = Math.max(dist * 0.6, dist - (courseH(lx, lz) - courseH(b.x, b.z)) * 0.45); }
   const land = new THREE.Vector3(b.x + Math.sin(a) * dist + Rx * curve, 0, b.z + Math.cos(a) * dist + Rz * curve); land.y = courseH(land.x, land.z) + 0.25;
-  GOLF.fly = { from: b.clone(), land, a: a - Math.atan2(2 * curve, Math.max(dist, 1)), a0: a, dist, curve, Rx, Rz, apex, roll, putt, t: 0, T: putt ? Math.max(0.6, dist / 3.2) : 0.9 + dist / 85, stage: putt ? 'roll' : 'air' };
+  GOLF.fly = { from: b.clone(), land, a: a - Math.atan2(2 * curve, Math.max(dist, 1)), a0: a, dist, curve, Rx, Rz, apex, roll, putt, pw, lf: c[2], fromLie: lie, t: 0, T: putt ? Math.max(0.6, dist / 3.2) : 0.9 + dist / 85, stage: putt ? 'roll' : 'air' };
   GOLF.trailN = 0; if (GOLF.trail) { GOLF.trail.visible = !putt; GOLF.trail.geometry.setDrawRange(0, 0); } if (GOLF.landM) GOLF.landM.visible = false;
   if (putt) { const fr = ROLLFR[lie] || 2, v0 = Math.sqrt(2 * fr * dist); Object.assign(GOLF.fly, { px: b.x, pz: b.z, vx: Math.sin(a) * v0, vz: Math.cos(a) * v0 }); }
   GOLF.hideMe = false;
   GOLF.phase = 'fly'; GOLF.lock = true; GOLF.aimLine.visible = false; GOLF.ring.visible = false;
 }
 const ROLLFR = { green: 0.62, fairway: 1.7, tee: 1.7, rough: 4.5, bunker: 14 };
+// Ball-turf impact, after the published golf-ball bounce models (Haake; Penner, "The run of a golf ball"): each impact keeps a fraction
+// of the vertical speed (coefficient of restitution), friction takes some horizontal speed, and backspin bites in proportion to how hard
+// the ball comes down, so steep, spinning approaches check on soft greens while low, spinless chips release. Firm fairways keep more bounce.
+const TURF = { green: { e: 0.24, f: 0.42, g: 0.72 }, fairway: { e: 0.38, f: 0.33, g: 0.30 }, tee: { e: 0.38, f: 0.33, g: 0.30 }, rough: { e: 0.18, f: 0.6, g: 0.1 }, bunker: { e: 0.02, f: 0.95, g: 0 } };
+function golfImpact(F) { const lie = golfLie(F.px, F.pz), T = TURF[lie] || TURF.rough;
+  F.bvh = Math.max(-0.05 * F.V0, F.bvh * (1 - T.f) - F.sp * F.bvy * T.g); F.bvy *= T.e; F.sp *= 0.3; F.nb++;
+  if (F.bvy > 1.0 && F.nb < 6 && lie !== 'bunker') { F.bx = F.px; F.bz = F.pz; F.t = 0; F.hopT = 2 * F.bvy / 9.8; return; }
+  // done hopping: roll out with what's left (spin-back rolls toward the golfer)
+  const v = F.bvh; F.stage = 'roll'; F.t = 0; F.vx = Math.sin(F.a) * v; F.vz = Math.cos(F.a) * v; if (lie === 'bunker') { F.vx = F.vz = 0; } }
 function rollStep(F, h) { // one physics step of a rolling ball: friction for the lie plus gravity down the real slope
   const lie = golfLie(F.px, F.pz); if (lie === 'water' || lie === 'ob') return lie;
   const fr = ROLLFR[lie] || 2, [gx, gz] = slopeAt(F.px, F.pz); let sx = -6 * gx, sz = -6 * gz; const sm0 = Math.hypot(sx, sz), cap = 6 * (lie === 'green' ? 0.035 : 0.12); if (sm0 > cap) { sx *= cap / sm0; sz *= cap / sm0; } const sm = Math.min(sm0, cap);
@@ -433,10 +442,16 @@ function golfUpdate(dt) {
     if (F.stage === 'air') { const f = Math.min(1, F.t / F.T), cf = F.curve * f * f; b.set(F.from.x + Math.sin(F.a0) * F.dist * f + F.Rx * cf, F.from.y + (F.land.y - F.from.y) * f, F.from.z + Math.cos(F.a0) * F.dist * f + F.Rz * cf); b.y += Math.sin(f * Math.PI) * F.apex;
       if (GOLF.trail && GOLF.trailN < 200) { GOLF.trail.geometry.attributes.position.setXYZ(GOLF.trailN++, b.x, b.y, b.z); GOLF.trail.geometry.attributes.position.needsUpdate = true; GOLF.trail.geometry.setDrawRange(0, GOLF.trailN); } GOLF.cam = b.clone(); cam.dist = 9; cam.pitch = 0.12;
       if (f >= 1) { const lie = golfLie(F.land.x, F.land.z); if (lie === 'water' || lie === 'ob') return golfLanded(lie);
-        const ck = CLUBS[GOLF.club], iron = ck[2] >= 0.18; let rl = lie === 'green' ? F.roll * (iron ? 1.15 : 1.4) + 2.2 : lie === 'bunker' ? 0 : lie === 'rough' ? F.roll * 0.55 + 1 : F.roll * 1.15 + 2;
-        if (lie === 'green' && iron) { const gg = GD.greenF.find(f => pip(f, F.land.x, F.land.z)); if (gg) { let last = 0; for (let t = 0.5; t <= rl; t += 0.5) { if (pip(gg, F.land.x + Math.sin(F.a) * t, F.land.z + Math.cos(F.a) * t)) last = t; else break; } if (last < rl) rl = Math.max(Math.min(rl, 1.5), last - 0.4); } }
-        { const v0 = Math.sqrt(2 * (ROLLFR[lie] || 2) * Math.max(0, rl)); F.stage = 'roll'; F.t = 0; F.px = F.land.x; F.pz = F.land.z; F.vx = Math.sin(F.a) * v0; F.vz = Math.cos(F.a) * v0; }
+        // landing: speed and angle from the club and how full the swing was; backspin from loft, less on part swings and out of the rough
+        const pwF = Math.min(1, F.pw || 1), th = (30 + 70 * F.lf) * (0.62 + 0.38 * Math.min(1, pwF / 0.7)) * Math.PI / 180, V = 7 + 0.09 * F.dist;
+        F.bvh = V * Math.cos(th); F.bvy = V * Math.sin(th); F.V0 = V; F.sp = clamp((F.lf - 0.06) / 0.26, 0, 1) * Math.pow(pwF, 1.8) * (F.fromLie === 'rough' ? 0.45 : F.fromLie === 'bunker' ? 0.75 : 1);
+        F.stage = 'bounce'; F.t = 0; F.px = F.land.x; F.pz = F.land.z; F.nb = 0; golfImpact(F); if (F.stage === 'done') return;
         const ci = closestOnSeg(F.from.x, F.from.z, F.land.x, F.land.z, px, pz); if (Math.hypot(F.land.x - px, F.land.z - pz) < 0.12) { b.set(px, courseH(px, pz), pz); return golfHoled(); } } }
+    else if (F.stage === 'bounce') { // a hop: straight line along the shot plus gravity, then the next impact
+      const x = F.bx + Math.sin(F.a) * F.bvh * F.t, z = F.bz + Math.cos(F.a) * F.bvh * F.t, h = F.bvy * F.t - 4.9 * F.t * F.t;
+      b.set(x, courseH(x, z) + 0.25 + Math.max(0, h), z); GOLF.cam = b.clone();
+      if (GOLF.trail && GOLF.trailN < 200) { GOLF.trail.geometry.attributes.position.setXYZ(GOLF.trailN++, b.x, b.y, b.z); GOLF.trail.geometry.attributes.position.needsUpdate = true; GOLF.trail.geometry.setDrawRange(0, GOLF.trailN); }
+      if (F.t >= F.hopT) { F.px = x; F.pz = z; const lie = golfLie(x, z); if (lie === 'water' || lie === 'ob') return golfLanded(lie); if (Math.hypot(x - px, z - pz) < 0.1) { b.set(px, courseH(px, pz), pz); return golfHoled(); } golfImpact(F); } }
     else { let res = null; const n = 4, hh = dt / n;
       for (let k = 0; k < n && !res; k++) { const ox = F.px, oz = F.pz; res = rollStep(F, hh); const sp = Math.hypot(F.vx, F.vz), ci = closestOnSeg(ox, oz, F.px, F.pz, px, pz);
         if (ci.d < 0.085 && sp < 1.35) { b.set(px, courseH(px, pz), pz); return golfHoled(); }
