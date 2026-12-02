@@ -2865,10 +2865,13 @@ function netTalk(i) { act('networking'); const R = RN.rec[i];
   if (R.out) return toast(`${R.nm}: “Great chatting. We’ll be in touch.” (They will not be in touch.)`, 4);
   if (R.done) return toast(`${R.nm}: “Really enjoyed it. Go talk to the ${i < 2 ? RN.rec[i + 1].role : 'team'}.”`, 3.5);
   if (i > 0 && !RN.rec[i - 1].done) return toast(`${R.nm} is deep in conversation. Impress the ${RN.rec[i - 1].role} (${RN.rec[i - 1].nm}) first.`, 4);
-  if (i === 2 && BUZZ.lvl < 1 && !R.shot) { R.shot = true; state = 'choice'; keys.clear(); $('#choiceT').textContent = `${R.nm} · Managing Director`; $('#choiceB').textContent = '“Before we talk: take a shot with us. Team tradition.”';
-    const b = [$('#chLine'), $('#chSkip'), $('#chNo')]; b[0].textContent = 'Take the shot'; b[1].textContent = '“I’m good, but I’ll grab a water with you.”'; b[2].textContent = 'Walk away';
-    b[0].onclick = () => { closeChoice(); netRestore(); BUZZ.lvl = Math.min(5, BUZZ.lvl + 2); toast(`You take the shot. ${R.nm} laughs. “Okay, okay.” The room tilts a little.`, 4); };
-    b[1].onclick = () => { closeChoice(); netRestore(); R.pts += 0; toast(`${R.nm} nods. “Smart. Most kids take it.”`, 3.5); };
+  if (!R.shot) { R.shot = true; const D = [['“Grab a beer with me first. Open bar, it’s on the firm.”', 'Take the beer', 'You crack a beer with ' + R.nm + '. “Love it.”', 1],
+      ['“I’m getting a whiskey. You want one? Neat?”', 'Take the whiskey', R.nm + ' clinks your glass. “Atta kid.” It burns on the way down.', 1],
+      ['“Before we talk: take a shot with us. Team tradition.”', 'Take the shot', 'You take the shot. ' + R.nm + ' laughs. “Okay, okay.” The room tilts a little.', 2]][i];
+    state = 'choice'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock(); $('#choiceT').textContent = `${R.nm} · ${R.role}`; $('#choiceB').textContent = D[0];
+    const b = [$('#chLine'), $('#chSkip'), $('#chNo')]; b[0].textContent = D[1]; b[1].textContent = '“I’m good, but I’ll grab a water with you.”'; b[2].textContent = 'Walk away';
+    b[0].onclick = () => { closeChoice(); netRestore(); BUZZ.lvl = Math.min(5, BUZZ.lvl + D[3]); act('net_drink'); toast(D[2], 4); };
+    b[1].onclick = () => { closeChoice(); netRestore(); toast(`${R.nm} nods. “Smart. Most kids say yes.” Talk to ${R.nm} again.`, 3.5); };
     b[2].onclick = () => { closeChoice(); netRestore(); }; $('#choice').classList.remove('hide'); return; }
   const pool = NET_Q[i], used = R.used || (R.used = []); const left = pool.map((q, k) => k).filter(k => !used.includes(k)); const k = left[Math.floor(Math.random() * left.length)]; used.push(k);
   netAsk(i, pool[k], ok => {
@@ -3072,11 +3075,11 @@ function buildBusinesses() {
     }
     // something to do here
     const ix = px + best.nx * 2.2, iz = pz + best.nz * 2.2;
-    if (!/^(Good Time Charley's|State Theatre)$/.test(name)) interactables.push({ x: ix, z: iz, r: 2.6, label: (cat === 'food' || cat === 'coffee' || cat === 'sweet' ? 'Grab something at ' : 'Visit ') + name, act: () => {
+    if (!/^(Good Time Charley's|State Theatre|Pizza House|Zingerman's Deli|Zingerman's Delicatessen|Krazy Jim's Blimpy Burger|Literati Bookstore|Scorekeepers)$/.test(name)) interactables.push({ x: ix, z: iz, r: 2.6, label: (cat === 'food' || cat === 'coffee' || cat === 'sweet' ? 'Grab something at ' : 'Visit ') + name, act: () => {
       const opts = (BIZ_DO[cat] || BIZ_DO.shop)(name); toast(opts[Math.floor(Math.random() * opts.length)], 4.5);
       if (!visitedBiz.has(name)) { visitedBiz.add(name); store.set('mq.biz', [...visitedBiz]); } missionEvent('shop');
     } });
-    if (/^(Pizza House|Insomnia Cookies|Jimmy John's|Domino's|Cottage Inn|NYPD|Mr\. Spot's)/.test(name)) interactables.push({ x: ix - best.nz * 2.6, z: iz + best.nx * 2.6, r: 2.2, label: 'Start a late-night delivery for ' + name, act: () => startDelivery(name) });
+    if (/^(Insomnia Cookies|Jimmy John's|Domino's|Cottage Inn|NYPD|Mr\. Spot's)/.test(name)) interactables.push({ x: ix - best.nz * 2.6, z: iz + best.nx * 2.6, r: 2.2, label: 'Start a late-night delivery for ' + name, act: () => startDelivery(name) });
     if (/^(Zingerman|Comet Coffee|Michigan Theater|State Theatre|Pizza House|Brown Jug|Literati|Blimpy|Insomnia Cookies|Good Time Charley|Rick's|Frita|Ashley's|Fleetwood)/.test(name)) landmarks[name] = { x: ix, z: iz, biz: true };
   }
   for (let i = 0; i < atlases.length; i++) {
@@ -4212,7 +4215,7 @@ function buildPizzaHouse() { // Pizza House on Church St: wood booths, a long co
   interactables.push({ x: r.x + 3, z: r.z - L / 2 + 4.4, r: 1.8, label: 'Order a milkshake ($6)', act: buy(6, 'Thick enough that the straw stands up.') });
   buildNetworking(r, W, L);
   interactables.push({ x: r.x + W / 2 - 3, z: r.z - L / 2 + 4.4, r: 1.6, label: 'Pick up a delivery order', act: () => { exitRoom(); setTimeout(() => startDelivery('Pizza House'), 700); } });
-  interactables.push({ x: at.px + at.nx * 1.6 - at.nz * 1.6, z: at.pz + at.nz * 1.6 + at.nx * 1.6, r: 2.2, label: 'Go into Pizza House', act: () => enterRoom(r) });
+  interactables.push({ x: at.px + at.nx * 1.8, z: at.pz + at.nz * 1.8, r: 3.2, label: 'Go into Pizza House', act: () => enterRoom(r) });
 }
 function buildCharleys() {
   const a = Object.entries(BIZ_AT).find(([k]) => /^Good Time Charley/.test(k)); if (!a) return; const at = a[1];
