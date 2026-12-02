@@ -2602,7 +2602,7 @@ function buildGreenwood() {
   GW.porches.forEach((pc, i) => { if (i % 2) return; const kx = pc.yard.x + pc.ux * 2.2, kz = pc.yard.z + pc.uz * 2.2, ky = gy(kx, kz);
     const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.62, 14), kegM); keg.position.set(kx, ky + 0.31, kz); g.add(keg);
     const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.4, 14), L(0x2a62b8)); tub.position.set(kx, ky + 0.2, kz); g.add(tub);
-    interactables.push({ x: kx, z: kz, r: 1.8, label: 'Hit the keg (free)', act: () => { drink(['You pump the keg on a Greenwood lawn and fill a red cup.', 'Someone hands you the tap. Red cup, full.', 'Keg on the lawn. You top off your cup.'][Math.floor(Math.random() * 3)]); act('gw_keg'); } });
+    interactables.push({ x: kx, z: kz, r: 1.8, label: 'Hit the keg ($3 a cup)', act: () => { if (cash < 3) return toast('A cup is $3. Shovel some walks or clean up cans for quick cash.', 3.5); setCash(cash - 3); drink(['You pump the keg on a Greenwood lawn and fill a red cup.', 'Someone hands you the tap. Red cup, full.', 'Keg on the lawn. You top off your cup.'][Math.floor(Math.random() * 3)]); act('gw_keg'); } });
     if (i % 4 === 0) { const tx = pc.yard.x - pc.ux * 2.5, tz = pc.yard.z - pc.uz * 2.5, ty = gy(tx, tz); const t = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 2.4), tblM); t.position.set(tx, ty + 0.72, tz); t.rotation.y = Math.atan2(pc.ux, pc.uz); g.add(t);
       for (const e of [-1, 1]) for (let c = 0; c < 6; c++) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.12, 8), cupM); const a2 = c < 3 ? c - 1 : c - 4.5, r2 = c < 3 ? 0 : 0.11; cup.position.set(tx + pc.ux * e * (1.05 - r2) + pc.nx * a2 * 0.1, ty + 0.8, tz + pc.uz * e * (1.05 - r2) + pc.nz * a2 * 0.1); g.add(cup); } }
     if (i % 6 === 2) { for (const sd of [-1, 1]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.0, 0.45), L(0x151515)); const sx = pc.top.x + pc.ux * sd * 2.5, sz = pc.top.z + pc.uz * sd * 2.5; sp.position.set(sx, pc.top.y + 0.5, sz); sp.rotation.y = pc.top.face; g.add(sp); } }
@@ -2642,6 +2642,9 @@ function buildGreenwood() {
       interactables.push({ x: x + Math.sin(face + Math.PI / 2) * 1.4, z: z + Math.cos(face + Math.PI / 2) * 1.4, r: 2.6, label: 'Talk to Ric', act: talkRic }); } }
   // keep the crowd from standing on top of the named characters
   for (const c of GW.crowd) for (const o of [GW.chan, GW.rubin, GW.ric]) { if (!o) continue; const dx = c.mesh.position.x - o.x, dz = c.mesh.position.z - o.z, dd = Math.hypot(dx, dz); if (dd < 4.5) { const k = (4.5 - dd + 0.5) / (dd || 1); const x = c.mesh.position.x + (dd ? dx : 1) * k, z = c.mesh.position.z + (dd ? dz : 0) * k; c.mesh.position.set(x, gy(x, z), z); } }
+  { const jx = 99, jz = 826; interactables.push({ x: jx, z: jz, r: 2.4, label: 'Shovel walks on Greenwood ($3 each)', act: () => startJob('shovel') }); interactables.push({ x: 84, z: 827, r: 2.4, label: 'Clean up cans for the Chancellor ($1 each)', act: () => startJob('cans') });
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.4), L(0xb3121f)); sh.position.set(jx, gy(jx, jz) + 0.03, jz); g.add(sh); const hdl = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6), L(0x6b4428)); hdl.position.set(jx, gy(jx, jz) + 0.6, jz + 0.2); hdl.rotation.x = 0.35; g.add(hdl);
+    const bag = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), L(0x1a1a1a)); bag.scale.y = 1.2; bag.position.set(84, gy(84, 827) + 0.4, 827); g.add(bag); }
   landmarks['Greenwood Block Party'] = { x: 92, z: 826 };
 }
 function gwGiveParm(on) {
@@ -2690,6 +2693,192 @@ function updateGreenwood(dt) {
       R.t = (R.t + dt) % 4.2; const t = R.t; // address, slow takeaway, fast downswing, hold the finish, reset
       const k = t < 0.8 ? 0 : t < 1.9 ? -Math.sin((t - 0.8) / 1.1 * Math.PI / 2) : t < 2.2 ? -1 + (t - 1.9) / 0.3 * 2 : t < 3.3 ? 1 : 1 - (t - 3.3) / 0.9;
       animatePerson(R.mesh, 0, dt, 'golf', k); } }
+}
+
+// ---- Scorekeepers ("Skeeps"), 310 Maynard: the line down the Maynard sidewalk, a bouncer, cheap drinks and dancing on two levels
+const SK = { at: null, line: [], slots: [], queued: -1, qT: 0, door: null, room: null };
+function buildScorekeepers(a) {
+  SK.at = a; const g = wallFrame(a), lam = c => new THREE.MeshLambertMaterial({ color: c }); // local +x along the wall, +z out to the sidewalk
+  const brick = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#2a1c18'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) { c.fillStyle = `rgb(${92 + Math.random() * 24},${42 + Math.random() * 14},${34 + Math.random() * 10})`; c.fillRect(x + 1, y + 1, 14, 6); } }, true);
+  const bm = new THREE.MeshLambertMaterial({ map: brick });
+  // storefront: brick piers, black frames, warm lit windows with neon beer signs, a black awning with the name
+  const W = 11; const face = new THREE.Mesh(new THREE.BoxGeometry(W, 4.6, 0.3), bm); face.position.set(0, 2.3, 0.15); g.add(face);
+  for (const x of [-4.1, -1.4, 2.6]) { const win = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(128, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffcf8a'); gr.addColorStop(1, '#7a3c1c'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(30,15,10,.55)'; for (let i = 0; i < 5; i++) c.fillRect(6 + i * 25, h * 0.55, 16, h * 0.45); }) })); win.position.set(x, 1.55, 0.32); g.add(win);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 0.06), lam(0x111111)); fr.position.set(x, 1.55, 0.3); g.add(fr); }
+  for (const [x, txt, col] of [[-4.1, 'BUD LIGHT', '#4fc3ff'], [-1.4, 'MILLER LITE', '#ff4d4d'], [2.6, 'OPEN', '#ff3d4d']]) { const n = textPanel(1.5, 0.42, txt, 'rgba(0,0,0,0)', col, '700 64px Oswald, Impact, sans-serif'); n.material.transparent = true; n.position.set(x, 2.15, 0.34); g.add(n); }
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.3), lam(0x161616)); door.position.set(4.6, 1.15, 0.32); g.add(door);
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.12, 1.5), lam(0x0d0d0d)); aw.position.set(0, 3.15, 0.95); aw.rotation.x = 0.28; g.add(aw);
+  const val = textPanel(W + 0.4, 0.45, 'SCOREKEEPERS  ·  SPORTS GRILL & PUB', '#0d0d0d', '#ffffff', '700 40px Oswald, Impact, sans-serif'); val.position.set(0, 2.92, 1.68); g.add(val);
+  // the big lit sign over the awning: white letters on red with a black outline
+  const sg = textPanel(7.6, 1.25, 'SCOREKEEPERS', '#b3121f', '#ffffff', '700 112px Oswald, Impact, sans-serif'); sg.position.set(0, 4.15, 0.34); g.add(sg);
+  const sgb = new THREE.Mesh(new THREE.BoxGeometry(7.9, 1.5, 0.14), lam(0x111111)); sgb.position.set(0, 4.15, 0.24); g.add(sgb);
+  for (const x of [-3.4, 3.4]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glowMat(0xfff1c8)); sp.position.set(x, 4.95, 0.6); g.add(sp); }
+  // stanchions, the bouncer, a tag
+  for (const x of [3.3, 5.9]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.0, 8), lam(0xc9a227)); post.position.set(x, 0.5, 1.5); g.add(post); }
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.6, 6), lam(0x8b0000)); rope.rotation.z = Math.PI / 2; rope.position.set(4.6, 0.85, 1.5); g.add(rope);
+  const bouncer = makePerson({ build: 'classic', skin: 0xd9a77e, hairStyle: 'buzz', hair: 0x3b2a20, coat: 0x111111, pants: 0x1e1e22, hat: 'none', scarf: false, mitten: 0x111111 }); bouncer.position.set(5.6, 0.1, 0.9); bouncer.rotation.y = -0.4; bouncer.scale.setScalar(1.12); g.add(bouncer); SK.bouncer = bouncer;
+  const tag = nameSprite('Scorekeepers', 'Line or skip ($15)'); tag.scale.set(3.4, 0.85, 1); tag.position.set(4.6, 5.9, 0.8); g.add(tag);
+  // the line: from the rope down the Maynard sidewalk, away from the door
+  const ux = a.nz, uz = -a.nx, P = (lx, lz) => [a.px + ux * lx + a.nx * lz, a.pz + uz * lx + a.nz * lz];
+  SK.door = (() => { const [x, z] = P(4.6, 1.0); return { x, z }; })();
+  const slots = []; for (let i = 0; i < 30; i++) slots.push(P(3.0 - i * 0.92, 1.9 + (i % 2) * 0.25)); SK.slots = slots;
+  for (let i = 0; i < 24; i++) { const pm = makePerson(randomLook(1500 + i)); pm.position.set(slots[i][0], stadiumH(slots[i][0], slots[i][1]), slots[i][1]); scene.add(pm); SK.line.push({ mesh: pm, slot: i }); }
+  interactables.push({ x: SK.door.x, z: SK.door.z, r: 2.6, label: 'Talk to the bouncer at Scorekeepers', act: skChoice });
+  landmarks['Scorekeepers'] = { x: SK.door.x, z: SK.door.z, biz: true };
+  // quick-cash job board in the window: hand out Skeeps flyers around Maynard and State
+  { const [jx, jz] = P(-4.1, 1.4); interactables.push({ x: jx, z: jz, r: 2.2, label: 'Hand out Scorekeepers flyers ($2 each)', act: () => startJob('flyers') }); }
+  buildScorekeepersInside(a);
+}
+function skChoice() {
+  if (SK.queued >= 0) { toast('Bouncer: You’re in line, hang tight.'); return; }
+  state = 'choice'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock();
+  $('#choiceT').textContent = 'Scorekeepers'; $('#choiceB').textContent = `Bouncer: "Line's down the block, Skeeps is packed. Fifteen bucks and you skip it." You have $${cash}.`;
+  netRestore(); $('#chSkip').textContent = 'Skip the line ($15)'; $('#chLine').onclick = skJoin; $('#chSkip').onclick = skSkip; $('#choice').classList.remove('hide');
+}
+function skJoin() { act('sk_line'); closeChoice(); $('#chLine').onclick = joinLine; $('#chSkip').onclick = skipLine;
+  const n = SK.line.length; SK.queued = n; const s = SK.slots[Math.min(n, SK.slots.length - 1)]; me.pos.set(s[0], stadiumH(s[0], s[1]), s[1]); cam.snap = true; SK.qT = 2.2; toast('You got in the Skeeps line. It moves every couple of seconds. Stay in your spot!', 4); }
+function skSkip() { act('sk_skip'); closeChoice(); $('#chLine').onclick = joinLine; $('#chSkip').onclick = skipLine;
+  if (cash < 15) { toast('Bouncer: "No cash, no skip." Get in line, or grab a quick job for some cash.', 4); return; }
+  setCash(cash - 15); toast('You hand the bouncer $15. "Go ahead." ($' + cash + ' left)', 3.5); setTimeout(() => enterRoom(SK.room), 900); }
+function updateSkLine(dt) {
+  if (!SK.at) return; const dm = Math.hypot(me.pos.x - SK.at.px, me.pos.z - SK.at.pz); if (dm > 160 && SK.queued < 0) return;
+  for (const q of SK.line) { const s = SK.slots[q.slot]; q.mesh.position.x += (s[0] - q.mesh.position.x) * Math.min(1, dt * 3); q.mesh.position.z += (s[1] - q.mesh.position.z) * Math.min(1, dt * 3); q.mesh.rotation.y = Math.atan2(SK.door.x - q.mesh.position.x, SK.door.z - q.mesh.position.z); if (dm < 60) animatePerson(q.mesh, Math.hypot(s[0] - q.mesh.position.x, s[1] - q.mesh.position.z) > 0.1 ? 1.2 : 0, dt, 'walk'); }
+  if (SK.queued >= 0) { const s = SK.slots[Math.min(SK.queued, SK.slots.length - 1)];
+    if (Math.hypot(me.pos.x - s[0], me.pos.z - s[1]) > 3.5) { SK.queued = -1; toast('You left the line.'); return; }
+    if ((SK.qT -= dt) < 0) { SK.qT = 2.2; const front = SK.line.find(q => q.slot === 0); SK.line.forEach(q => q.slot--); if (front) { front.slot = SK.line.length; const b = SK.slots[Math.min(front.slot, SK.slots.length - 1)]; front.mesh.position.set(b[0], 0, b[1]); }
+      SK.queued--; if (SK.queued <= 0) { SK.queued = -1; toast('Bouncer checks your ID. "You’re good. Have fun."', 3); setTimeout(() => enterRoom(SK.room), 800); }
+      else { const t = SK.slots[SK.queued]; me.pos.set(t[0], me.pos.y, t[1]); toast(`${SK.queued} people ahead of you.`, 2); } } }
+}
+function buildScorekeepersInside(at) {
+  const W = 24, L = 18, H = 5.2;
+  const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#1c1414'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) { c.fillStyle = `rgb(${70 + Math.random() * 20},${34 + Math.random() * 10},${28 + Math.random() * 8})`; c.fillRect(x + 1, y + 1, 14, 6); } c.fillStyle = '#0d0d0d'; c.fillRect(0, h * 0.62, w, h * 0.38); c.fillStyle = '#b3121f'; c.fillRect(0, h * 0.62, w, 3); });
+  const r = roomShell('Scorekeepers', 4600, -3200, W, L, H, wt, 0x2a2420, 0x111111); r.noList = true;
+  r.name = 'Scorekeepers'; r.at = at; r.hemi = 0.62; r.amb = 0.22; r.spawn = [W / 2 - 2, L / 2 - 2, Math.PI * 1.15]; r.camDist = 3.2; r.hello = 'Scorekeepers. Cheap drinks, sticky floors, the game on every TV and a packed dance floor upstairs and down.'; r.bye = 'Back out onto Maynard.'; SK.room = r;
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  // the bar along the left wall
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 1.1, 12), lam(0x3a2414)); bar.position.set(-W / 2 + 2.4, 0.55, 0); g.add(bar); boxSolid(r, -W / 2 + 1.9, -6, -W / 2 + 2.9, 6, 1.15);
+  const btop = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.07, 12.2), lam(0x150c06)); btop.position.set(-W / 2 + 2.4, 1.13, 0); g.add(btop);
+  const shelf = textPanel(11, 1.2, '', '#1a0f08', '#fff'); shelf.material.map = canvasTex(512, 56, (c, w, h) => { c.fillStyle = '#1a0f08'; c.fillRect(0, 0, w, h); for (let i = 0; i < 64; i++) { c.fillStyle = ['#7a4a1a', '#2e6b3a', '#c49a6c', '#e9e3c9', '#7fb3d5', '#b3121f'][i % 6]; const hh = 14 + (i * 37 % 16); c.fillRect(4 + i * 7.9, 40 - hh, 5, hh); } c.fillStyle = '#4a2a14'; c.fillRect(0, 40, w, 4); }); shelf.position.set(-W / 2 + 0.06, 2.0, 0); shelf.rotation.y = Math.PI / 2; g.add(shelf);
+  for (const z of [-4, 2]) { const b = makePerson({ build: 'slim', skin: SKINS[Math.floor(Math.random() * 6)], hairStyle: z < 0 ? 'long' : 'short', hair: 0x3b2a20, coat: 0x111111, pants: 0x111111, hat: 'none', scarf: false, mitten: 0x111111 }); b.position.set(-W / 2 + 1.3, 0, z); b.rotation.y = Math.PI / 2; g.add(b); r.people.push({ mesh: b, mode: 'walk', ph: z }); }
+  // TVs with the game all around
+  for (const [x, z, ry] of [[-6, -L / 2 + 0.06, 0], [0, -L / 2 + 0.06, 0], [6, -L / 2 + 0.06, 0], [W / 2 - 0.06, -4, -Math.PI / 2], [W / 2 - 0.06, 3, -Math.PI / 2], [-W / 2 + 0.06, -6.5, Math.PI / 2]]) { const tv = textPanel(1.9, 1.05, 'MICH 30  OSU 24', '#0a2a5a', '#ffcb05', '700 50px Oswald, Impact, sans-serif'); tv.position.set(x, 3.0, z); tv.rotation.y = ry; g.add(tv); }
+  const ne = textPanel(5, 1.1, 'SKEEPS', 'rgba(0,0,0,0)', '#ff3d4d', 'italic 700 110px Georgia, serif'); ne.material.transparent = true; ne.position.set(2, 3.6, L / 2 - 0.06); ne.rotation.y = Math.PI; g.add(ne);
+  // ground-floor dance floor with light-up tiles
+  const tiles = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ color: 0x220022, toneMapped: false })); t.rotation.x = -Math.PI / 2; t.position.set(-3 + i * 1.2, 0.08, 1 + j * 1.2); g.add(t); tiles.push(t); }
+  // the second level: a raised platform across the back with stairs and a rail, more dancing up there
+  const PH = 1.7, pz0 = -L / 2, pz1 = -L / 2 + 5.5;
+  const plat = new THREE.Mesh(new THREE.BoxGeometry(W - 6, PH, pz1 - pz0), lam(0x1a1412)); plat.position.set(3, PH / 2, (pz0 + pz1) / 2); g.add(plat); stepSolid(r, -6, pz0, W / 2, pz1, PH);
+  for (let k = 0; k < 5; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(2.2, PH * (k + 1) / 5, 0.4), lam(0x2a201c)); st.position.set(-4.7, PH * (k + 1) / 10, pz1 + 2.0 - k * 0.4); g.add(st); stepSolid(r, -5.8, pz1 + 1.8 - k * 0.4, -3.6, pz1 + 2.2 - k * 0.4, PH * (k + 1) / 5); }
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(W / 2 + 3.4, 0.06, 0.06), lam(0xc9a227)); rail.position.set((-3.4 + W / 2) / 2, PH + 1.0, pz1); g.add(rail);
+  for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ color: 0x220022, toneMapped: false })); t.rotation.x = -Math.PI / 2; t.position.set(0 + i * 1.6, PH + 0.02, -L / 2 + 2.8); g.add(t); tiles.push(t); }
+  const lights = []; for (const [c, x, z] of [[0xff2d55, -1, 2], [0x2d7bff, 3, 3], [0xffcb05, 5, -6], [0xaa33ff, -2, -6]]) { const l = new THREE.PointLight(c, 14, 12, 1.6); l.position.set(x, H - 0.4, z); g.add(l); lights.push(l); }
+  r.tick = (dt, t) => { const beat = Math.floor(t * 2.2); tiles.forEach((tl, i) => tl.material.color.setHex([0xff2d55, 0x2d7bff, 0xffcb05, 0xaa33ff, 0x00e5ff, 0x220022][(i * 7 + beat) % 6])); lights.forEach((l, i) => { l.intensity = 10 + 10 * Math.max(0, Math.sin(t * 6.6 + i * 1.7)); }); };
+  // the crowd: at the bar, on both dance floors, around the tables
+  const N = quality === 'high' ? 34 : 18;
+  for (let i = 0; i < N; i++) { const pm = makePerson(randomLook(1600 + i)); let x, y = 0, z, mode = 'celebrate';
+    if (i < 6) { x = -W / 2 + 3.6; z = -5 + i * 2; mode = 'walk'; pm.rotation.y = -Math.PI / 2; } else if (i < 6 + N * 0.45) { x = -3 + Math.random() * 6.5; z = 1 + Math.random() * 4.4; } else if (i < N - 4) { x = -1 + Math.random() * 10; z = -L / 2 + 1.4 + Math.random() * 3; y = PH; } else { x = 6 + Math.random() * 4; z = 3 + Math.random() * 4; mode = 'walk'; }
+    pm.position.set(x, y, z); if (mode === 'celebrate') pm.rotation.y = Math.random() * 6; g.add(pm); r.people.push({ mesh: pm, mode, ph: Math.random() * 6 }); }
+  interactables.push({ x: r.x + W / 2 - 2, z: r.z + L / 2 - 1.2, r: 2.2, label: 'Head back outside', act: exitRoom });
+  interactables.push({ x: r.x - W / 2 + 3.4, z: r.z + 3.4, r: 1.6, label: 'Buy a beer ($4)', act: () => { if (cash < 4) return toast('Not enough cash. Grab a quick job: flyers out front, shoveling on Greenwood.', 3.5); setCash(cash - 4); act('sk_beer'); drink('A $4 Skeeps beer in a plastic cup. Cheap and cold.'); } });
+  interactables.push({ x: r.x - W / 2 + 3.4, z: r.z + 0.6, r: 1.6, label: 'Buy a pitcher for the group ($12)', act: () => { if (cash < 12) return toast('A pitcher is $12. Not enough cash.', 3); setCash(cash - 12); act('sk_beer'); drink('You bring a pitcher back to the group. Everyone cheers your name.'); } });
+  interactables.push({ x: r.x - W / 2 + 3.4, z: r.z - 2.4, r: 1.4, label: 'Ask for a water (free)', act: drinkWater });
+  interactables.push({ x: r.x + 0, z: r.z + 3, r: 3.2, label: 'Dance', act: () => { me.danceT = 6; act('sk_dance'); toast(['The DJ drops Mr. Brightside. The whole floor screams the words.', 'You dance under the flashing lights. Someone spills on your shoes.', 'Sweet Caroline. BAH BAH BAH.'][Math.floor(Math.random() * 3)], 4); } });
+  interactables.push({ x: r.x + 4, z: r.z - L / 2 + 2.8, r: 3.4, anyY: true, label: 'Dance upstairs', act: () => { me.danceT = 6; act('sk_dance'); toast('Up on the second level, looking down on the crowd. Everyone is jumping.', 4); } });
+}
+// ---- quick cash jobs: a few short checkpoint runs that pay per stop
+const JOBS = {
+  flyers: { name: 'Skeeps flyers', each: 2, n: 6, limit: 75, start: 'Hand a flyer to someone at each yellow ring around Maynard and State. $2 each.', step: ['“Thursday at Skeeps? Maybe.”', '“Cheap pitchers? I’m in.”', 'They take the flyer and keep walking.', '“My roommate works the door there.”', '“Skeeps? Every weekend.”', '“See you in line.”'],
+    pts: () => { const out = []; for (let i = 0; i < 6; i++) { const q = pathPointNear(18 + i * 6, 70 + i * 8); if (q) out.push({ x: q.x, z: q.z }); } return out; } },
+  shovel: { name: 'Shovel the walks', each: 3, n: 5, limit: 75, start: 'Shovel the front walks on Greenwood. Run to each yellow ring. $3 a walk.', step: ['Walk shoveled.', 'You clear the steps too.', 'Someone on the porch tosses you a thumbs up.', 'Snow flies. Walk clear.', 'Last one, done.'],
+    pts: () => { const ps = (GW.porches || []).slice().sort(() => Math.random() - 0.5).slice(0, 5); ps.sort((a, b) => Math.hypot(a.yard.x - me.pos.x, a.yard.z - me.pos.z) - Math.hypot(b.yard.x - me.pos.x, b.yard.z - me.pos.z)); return ps.map(p => ({ x: p.yard.x, z: p.yard.z })); } },
+  cans: { name: 'Block party cleanup', each: 1, n: 10, limit: 70, start: 'Pick up empty cans along Greenwood. $1 a can from the Supreme Chancellor.', step: ['Can.', 'Another can.', 'Two cans stuck together.', 'A can in a snowbank.', 'Can.', 'Half-full. Gross.', 'Can.', 'Can under a porch step.', 'Can.', 'Last can.'],
+    pts: () => { const out = []; for (let i = 0; i < 10; i++) { const k = Math.floor(Math.random() * (GW_ROAD.length / 2 - 1)), t = Math.random(), x = GW_ROAD[2 * k] + (GW_ROAD[2 * k + 2] - GW_ROAD[2 * k]) * t + (Math.random() - 0.5) * 10, z = GW_ROAD[2 * k + 1] + (GW_ROAD[2 * k + 3] - GW_ROAD[2 * k + 1]) * t + (Math.random() - 0.5) * 10; out.push({ x, z }); }
+      let cx = me.pos.x, cz = me.pos.z; const o = []; while (out.length) { let bi = 0, bd = 1e9; out.forEach((q, i) => { const d = Math.hypot(q.x - cx, q.z - cz); if (d < bd) { bd = d; bi = i; } }); const q = out.splice(bi, 1)[0]; o.push(q); cx = q.x; cz = q.z; } return o; } },
+};
+function startJob(k) { const J = JOBS[k];
+  if (dash.on) return toast('Finish what you are doing first.'); const pts = J.pts(); if (pts.length < 2) return toast('No work right now. Try again in a minute.');
+  dash.kind = 'job'; dash.job = J; dash.jobK = k; dash.earned = 0; dash.cps = pts.map((q, i) => ({ x: q.x, z: q.z, name: J.name })); dash.limit = J.limit; dash.i = 0; dash.t = 0; dash.on = true;
+  if (!dash.ring) { dash.ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.22, 8, 32), new THREE.MeshBasicMaterial({ color: MAIZE })); scene.add(dash.ring); }
+  dash.ring.visible = true; dash.routeFor = -1; dash.routeT = 0; act('job_' + k); toast(J.start + ` ${J.limit} s on the clock.`, 5); $('#dash').classList.remove('hide');
+}
+function jobTick(c, d) { const J = dash.job;
+  $('#dash').innerHTML = `${Math.max(0, dash.limit - dash.t).toFixed(0)}s<small>${J.name} · ${dash.i + 1}/${dash.cps.length} · ${Math.round(d)} m · $${dash.earned} earned</small>`;
+  const end = (msg) => { dash.on = false; dash.ring.visible = false; showRoute(null); if (dash.earned) setCash(cash + dash.earned); toast(msg, 5); act('job_done'); const n = store.get('mq.jobs', 0) + 1; store.set('mq.jobs', n); if (n === 5) { achieved.add('Hustler: 5 quick jobs'); store.set('mq.ach', [...achieved]); } setTimeout(() => $('#dash').classList.add('hide'), 4000); };
+  if (dash.t > dash.limit) return end(`Time’s up. You made $${dash.earned}. ($${cash + dash.earned} total)`);
+  if (d < 3.2) { dash.earned += J.each; toast(J.step[dash.i % J.step.length] + `  +$${J.each}`, 1.6); dash.i++; if (dash.i >= dash.cps.length) end(`${J.name} done! +$${dash.earned}. Go buy a beer.`); }
+}
+
+// ---- Recruiting night at Pizza House: Gilded Squirrel Partners (a made-up bank). Impress three bankers for a $1,000 signing bonus, or drink too much and get blacklisted.
+const RN = { bank: 'Gilded Squirrel Partners', rec: [], need: [2, 2, 2] };
+const NET_Q = [
+  [ // the analyst-turned-associate: fit and basics
+    ['Why banking?', ['I want to learn fast and work on live deals with a great team.', 'Honestly? The bottle service.', 'My dad said I had to.']],
+    ['Walk me through a DCF.', ['Project free cash flows, discount them at WACC, add a discounted terminal value.', 'Add up five years of revenue and multiply by ten.', 'It’s like a DFC but for companies.']],
+    ['What’s enterprise value?', ['Equity value plus net debt, roughly. What the whole business is worth.', 'Market cap times two.', 'The value of the Enterprise. From Star Trek.']],
+    ['Tell me about yourself.', ['Econ at Michigan, ran a stock pitch club, interned in corporate finance. Here’s why that leads to banking.', 'I’m a Scorpio and I go to Skeeps on Thursdays.', 'Where do I start. I was born in—']],
+  ],
+  [ // the VP: technicals
+    ['Depreciation goes up by $10 with a 40% tax rate. What happens to cash?', ['Cash goes up $4: net income drops $6, but you add back the $10.', 'Cash goes down $6, the same as net income.', 'Cash goes up $10, since depreciation is added back.']],
+    ['If interest rates rise, what happens to a DCF value?', ['It goes down: a higher discount rate shrinks present values.', 'It goes up: future cash flows grow faster.', 'No change: rates only matter for the debt.']],
+    ['Why would a company issue debt instead of equity?', ['Debt is cheaper, interest is tax-deductible, and it doesn’t dilute owners.', 'Equity is cheaper because shareholders aren’t paid back.', 'Debt raises the share count less than a stock issue does.']],
+    ['How do you value a company with negative earnings?', ['Use revenue or EBITDA multiples or a DCF, not P/E.', 'Use a P/E multiple on next year’s earnings.', 'Use book value only; nothing else works.']],
+  ],
+  [ // the managing director: hard
+    ['$100 EBITDA, trades at 8x, $300 of net debt. What’s the equity value?', ['$500', '$800', '$1,100']],
+    ['A company buys a $100 machine with cash. Walk me through the three statements on day one.', ['No income statement change. Cash down $100, PP&E up $100. Cash flow: $100 out in investing.', 'Net income drops $100 and cash drops $100 in operating.', 'Cash down $100 in financing, PP&E up $100.']],
+    ['Why should we hire you over the Ross kid behind you?', ['I know your recent deals, I’m prepared, and I will outwork anyone on the team.', 'Honestly, I’ve applied everywhere, so I’ll take whatever comes.', 'I have the highest GPA in my section.']],
+    ['An LBO: what makes a good candidate?', ['Steady cash flow, low capex, room for debt and a clear way to exit.', 'Fast growth and heavy capex, so the debt funds expansion.', 'A company that already has lots of debt, so the deal is cheaper.']],
+  ],
+];
+function netBlack() { const t = store.get('mq.blacklist', 0); return t && Date.now() - t < 10 * 60 * 1000; }
+function buildNetworking(r, W, L) {
+  const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const ban = textPanel(4.6, 0.8, 'GILDED SQUIRREL PARTNERS · RECRUITING NIGHT', '#0b2240', '#e7c766', '700 30px Oswald, Impact, sans-serif'); ban.position.set(3.2, 2.85, -1.6); g.add(ban);
+  const sq = textPanel(0.8, 0.8, '🐿', 'rgba(0,0,0,0)', '#e7c766', '64px serif'); sq.material.transparent = true; sq.position.set(0.5, 2.85, -1.58); g.add(sq);
+  for (const [x, z] of [[3.3, 1.6]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 16), lam(0x222222)); t.position.set(x, 1.05, z); g.add(t); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 6), lam(0x333333)); l.position.set(x, 0.52, z); g.add(l); boxSolid(r, x - 0.45, z - 0.45, x + 0.45, z + 0.45, 1.05); }
+  // the open bar: free, and that's the trap
+  const ob = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.95, 0.6), lam(0xf2f2ee)); ob.position.set(-3.3, 0.47, 1.4); g.add(ob); boxSolid(r, -4.1, 1.1, -2.5, 1.7, 0.95);
+  for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8), lam([0x2e6b3a, 0x6b1a2a, 0xc49a6c][i % 3])); b.position.set(-3.9 + i * 0.23, 1.1, 1.3); g.add(b); }
+  const obs = textPanel(1.6, 0.3, 'OPEN BAR', '#0b2240', '#e7c766', '700 40px Oswald, Impact, sans-serif'); obs.position.set(-3.3, 0.6, 1.71); g.add(obs);
+  const suit = [{ coat: 0x1d2433, pants: 0x1d2433 }, { coat: 0x2b2f36, pants: 0x2b2f36 }, { coat: 0x111418, pants: 0x111418 }];
+  const roles = [['Associate', 'Jordan'], ['VP', 'Morgan'], ['Managing Director', 'Whitaker']], spots = [[2.4, 0.6, 2.6], [4.3, 1.2, -1.9], [3.0, 2.9, 3.6]];
+  roles.forEach(([role, nm], i) => { const [x, z, ry] = spots[i]; const m = makePerson({ build: 'classic', skin: [0xf1cfb4, 0x8d5a3b, 0xe0b48f][i], hairStyle: i === 1 ? 'long' : 'short', hair: [0x3b2a20, 0x161210, 0xa8a8a8][i], ...suit[i], hat: 'none', scarf: false, mitten: suit[i].coat });
+    m.position.set(x, 0, z); m.rotation.y = ry; g.add(m); r.people.push({ mesh: m, mode: 'walk', ph: i });
+    const tag = nameSprite(nm + ' · ' + role, 'Gilded Squirrel Partners'); tag.scale.set(2.4, 0.6, 1); tag.position.set(x, 2.35, z); g.add(tag);
+    RN.rec.push({ role, nm, pts: 0, out: false, done: false });
+    interactables.push({ x: r.x + x, z: r.z + z, r: 1.6, label: `Network with ${nm} (${role})`, act: () => netTalk(i) }); });
+  interactables.push({ x: r.x - 3.3, z: r.z + 2.2, r: 1.5, label: 'Open bar (free)', act: () => { act('net_bar'); drink(['Free beer from the open bar. Gilded Squirrel is paying.', 'The bartender pours you a glass of red. Free.', 'Free drinks. The recruiters are watching, though.'][Math.floor(Math.random() * 3)]); } });
+}
+function netAsk(i, q, done) {
+  state = 'choice'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock();
+  const R = RN.rec[i], [qq, ans] = q, order = [0, 1, 2].sort(() => Math.random() - 0.5), btn = [$('#chLine'), $('#chSkip'), $('#chNo')];
+  $('#choiceT').textContent = `${R.nm} · ${R.role}`; $('#choiceB').textContent = `“${qq}”`;
+  order.forEach((ai, k) => { btn[k].textContent = ans[ai]; btn[k].onclick = () => { closeChoice(); netRestore(); done(ai === 0); }; });
+  $('#choice').classList.remove('hide');
+}
+function netRestore() { $('#chLine').textContent = 'Get in line (free, about 30 s)'; $('#chSkip').textContent = 'Skip the line ($20)'; $('#chNo').textContent = 'Never mind'; $('#chLine').onclick = joinLine; $('#chSkip').onclick = skipLine; $('#chNo').onclick = closeChoice; }
+function netTalk(i) { act('networking'); const R = RN.rec[i];
+  if (store.get('mq.offer', 0)) return toast(`${R.nm}: “Welcome to the team. See you in New York in June. Bring a charger.”`, 4.5);
+  if (netBlack()) return toast(`${R.nm} looks right through you. Word travels fast: you’re blacklisted at Gilded Squirrel. (Try again in a few minutes.)`, 5);
+  if (BUZZ.lvl >= 3) { store.set('mq.blacklist', Date.now()); RN.rec.forEach(q => { q.pts = 0; q.out = false; q.done = false; }); achieved.add('Blacklisted'); store.set('mq.ach', [...achieved]); act('blacklisted');
+    return toast(`You slur “sooo… what’s a DCF” at ${R.nm} and spill on their shoes. Every Gilded Squirrel banker is told within the minute. BLACKLISTED.`, 6.5); }
+  if (R.out) return toast(`${R.nm}: “Great chatting. We’ll be in touch.” (They will not be in touch.)`, 4);
+  if (R.done) return toast(`${R.nm}: “Really enjoyed it. Go talk to the ${i < 2 ? RN.rec[i + 1].role : 'team'}.”`, 3.5);
+  if (i > 0 && !RN.rec[i - 1].done) return toast(`${R.nm} is deep in conversation. Impress the ${RN.rec[i - 1].role} (${RN.rec[i - 1].nm}) first.`, 4);
+  if (i === 2 && BUZZ.lvl < 1 && !R.shot) { R.shot = true; state = 'choice'; keys.clear(); $('#choiceT').textContent = `${R.nm} · Managing Director`; $('#choiceB').textContent = '“Before we talk: take a shot with us. Team tradition.”';
+    const b = [$('#chLine'), $('#chSkip'), $('#chNo')]; b[0].textContent = 'Take the shot'; b[1].textContent = '“I’m good, but I’ll grab a water with you.”'; b[2].textContent = 'Walk away';
+    b[0].onclick = () => { closeChoice(); netRestore(); BUZZ.lvl = Math.min(5, BUZZ.lvl + 2); toast(`You take the shot. ${R.nm} laughs. “Okay, okay.” The room tilts a little.`, 4); };
+    b[1].onclick = () => { closeChoice(); netRestore(); R.pts += 0; toast(`${R.nm} nods. “Smart. Most kids take it.”`, 3.5); };
+    b[2].onclick = () => { closeChoice(); netRestore(); }; $('#choice').classList.remove('hide'); return; }
+  const pool = NET_Q[i], used = R.used || (R.used = []); const left = pool.map((q, k) => k).filter(k => !used.includes(k)); const k = left[Math.floor(Math.random() * left.length)]; used.push(k);
+  netAsk(i, pool[k], ok => {
+    if (BUZZ.lvl >= 2 && Math.random() < 0.5) ok = false; // tipsy: you blank on it half the time
+    if (!ok) { R.out = true; return toast(`${R.nm}’s smile freezes for half a second. “Interesting. Well, thanks for coming out.” You’re out with the ${R.role}.`, 5); }
+    R.pts++; if (R.pts < RN.need[i]) return toast(`${R.nm}: “Nice.” They lean in. One more question. Talk to ${R.nm} again.`, 3.5);
+    R.done = true; act('net_impress');
+    if (i < 2) return toast(`${R.nm}: “I like you. Go meet ${RN.rec[i + 1].nm}, our ${RN.rec[i + 1].role}. I’ll put in a word.”`, 4.5);
+    store.set('mq.offer', 1); setCash(cash + 1000); achieved.add('Offer from Gilded Squirrel'); store.set('mq.ach', [...achieved]); act('net_offer');
+    toast(`${R.nm} shakes your hand. “We want you. Summer analyst offer, $1,000 signing bonus.” +$1,000!`, 7); });
 }
 function buildNPCs() {
   const N = quality === 'high' ? 34 : 18;
@@ -3052,7 +3241,7 @@ const FEATURED = [
   [/^Rocket Fizz$/, a => featuredFront(a, 'Candy', 0xffe0f6)],
   [/^Elmo's Liberty Street T-Shirts$/, a => featuredFront(a, 'T-shirts', 0xfff3d0)],
   [/^The Blind Pig/, a => featuredFront(a, 'Live music', 0xe0d0ff)],
-  [/^Scorekeepers$/, a => featuredFront(a, 'Sports bar', 0xffcf8a)],
+  [/^Scorekeepers$/, a => buildScorekeepers(a)],
   [/^Ann Arbor Running Company$/, a => featuredFront(a, 'Running', 0xfff3d0)],
   [/^Iorio Gelato$/, a => featuredFront(a, 'Gelato', 0xf6fbff)],
   [/^Hola Seoul$/, a => featuredFront(a, 'Korean', 0xffe0b0)],
@@ -3474,7 +3663,7 @@ function buildRicks() {
 function ricksChoice() {
   if (RICKS.queued >= 0) { toast('Bouncer: You’re in line, hang tight.'); return; }
   state = 'choice'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock();
-  $('#choiceT').textContent = "Rick's American Cafe"; $('#choiceB').textContent = `Bouncer: "Line's down the alley. Or twenty bucks and you're in." You have $${cash}.`;
+  netRestore(); $('#choiceT').textContent = "Rick's American Cafe"; $('#choiceB').textContent = `Bouncer: "Line's down the alley. Or twenty bucks and you're in." You have $${cash}.`;
   $('#choice').classList.remove('hide');
 }
 function closeChoice() { $('#choice').classList.add('hide'); state = 'play'; }
@@ -3487,6 +3676,7 @@ function skipLine() { act('ricks_skip_line');
   setCash(cash - 20); closeChoice(); toast('You slip the bouncer $20. "Go ahead, downstairs." ($' + cash + ' left)', 4); setTimeout(enterRicks, 900);
 }
 function updateRicksLine(dt) {
+  updateSkLine(dt);
   if (!RICKS.at) return; const dm = Math.hypot(me.pos.x - RICKS.at.px, me.pos.z - RICKS.at.pz); if (dm > 160 && RICKS.queued < 0) return;
   for (const q of RICKS.line) { const s = RICKS.slots[q.slot]; q.mesh.position.x += (s[0] - q.mesh.position.x) * Math.min(1, dt * 3); q.mesh.position.z += (s[1] - q.mesh.position.z) * Math.min(1, dt * 3); q.mesh.rotation.y = Math.atan2(RICKS.door.x - q.mesh.position.x, RICKS.door.z - q.mesh.position.z); if (dm < 60) animatePerson(q.mesh, Math.hypot(s[0] - q.mesh.position.x, s[1] - q.mesh.position.z) > 0.1 ? 1.2 : 0, dt, 'walk'); }
   if (RICKS.queued >= 0) {
@@ -3997,7 +4187,7 @@ function buildPizzaHouse() { // Pizza House on Church St: wood booths, a long co
   const W = 16, L = 14, H = 3.4;
   const wt = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#e8dcc4'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a3a26'; c.fillRect(0, h * 0.55, w, h * 0.45); c.strokeStyle = '#6a2a1a'; c.lineWidth = 1; for (let y = h * 0.55; y < h; y += 8) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); for (let x = (y / 8) % 2 ? 0 : 12; x < w; x += 24) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 8); c.stroke(); } } c.fillStyle = '#4a2a16'; c.fillRect(0, h * 0.53, w, 5); });
   const r = roomShell('Pizza House', 4500, -3200, W, L, H, wt, 0x3a2a20, 0xe8e0d0);
-  r.name = 'Pizza House'; r.at = at; r.hemi = 0.7; r.amb = 0.07; r.spawn = [0, L / 2 - 1.6, Math.PI]; r.hello = 'Pizza House: it’s 1 AM and every booth is full. Order at the counter.'; r.bye = 'Back out onto Church Street.';
+  r.name = 'Pizza House'; r.at = at; r.hemi = 0.7; r.amb = 0.07; r.spawn = [0, L / 2 - 1.6, Math.PI]; r.hello = 'Pizza House: every booth is full, and Gilded Squirrel Partners is hosting a recruiting night by the right wall. Open bar. Careful.'; r.bye = 'Back out onto Church Street.';
   const g = r.grp, lam = c => new THREE.MeshLambertMaterial({ color: c });
   const ctr = new THREE.Mesh(new THREE.BoxGeometry(W - 6, 1.05, 0.8), lam(0x5a3a22)); ctr.position.set(0, 0.52, -L / 2 + 3); g.add(ctr); boxSolid(r, -(W - 6) / 2, -L / 2 + 2.6, (W - 6) / 2, -L / 2 + 3.4, 1.05);
   const top = new THREE.Mesh(new THREE.BoxGeometry(W - 5.8, 0.06, 0.95), lam(0xc8b898)); top.position.set(0, 1.07, -L / 2 + 3); g.add(top);
@@ -4020,6 +4210,7 @@ function buildPizzaHouse() { // Pizza House on Church St: wood booths, a long co
   interactables.push({ x: r.x - 3, z: r.z - L / 2 + 4.4, r: 1.8, label: 'Order a slice ($4)', act: buy(4, 'One giant slice, folded in half. Perfect at 1 AM.') });
   interactables.push({ x: r.x, z: r.z - L / 2 + 4.4, r: 1.8, label: 'Order a chipati ($9)', act: buy(9, 'The famous chipati: salad stuffed in warm pita with the secret sauce. Legendary.') });
   interactables.push({ x: r.x + 3, z: r.z - L / 2 + 4.4, r: 1.8, label: 'Order a milkshake ($6)', act: buy(6, 'Thick enough that the straw stands up.') });
+  buildNetworking(r, W, L);
   interactables.push({ x: r.x + W / 2 - 3, z: r.z - L / 2 + 4.4, r: 1.6, label: 'Pick up a delivery order', act: () => { exitRoom(); setTimeout(() => startDelivery('Pizza House'), 700); } });
   interactables.push({ x: at.px + at.nx * 1.6 - at.nz * 1.6, z: at.pz + at.nz * 1.6 + at.nx * 1.6, r: 2.2, label: 'Go into Pizza House', act: () => enterRoom(r) });
 }
@@ -4670,7 +4861,7 @@ function startDelivery(from) {
   $('#dash').classList.remove('hide');
 }
 function startDash() { act('campus_dash');
-  if (dash.on) return; dash.kind = 'dash';
+  if (dash.on) return; dash.kind = 'dash'; dash.job = null;
   const pts = [];
   const pick = (re) => { const n = lookupNamed(re); if (n) pts.push({ ...edgePoint(n, -1, 6), name: n.name }); };
   pts.push({ x: -304, z: 128, name: 'The Cube' });
@@ -4694,6 +4885,7 @@ function updateDash(dt) {
   routeTex.offset.x -= dt * 1.2;
   dash.ring.position.set(c.x, stadiumH(c.x, c.z) + 2.6, c.z); dash.ring.rotation.y += dt * 1.5;
   const d = Math.hypot(me.pos.x - c.x, me.pos.z - c.z);
+  if (dash.kind === 'job') return jobTick(c, d);
   const best = store.get('mq.dashBest', 0);
   if (dash.kind === 'delivery') $('#dash').innerHTML = `${Math.max(0, dash.limit - dash.t).toFixed(0)}s<small>Delivery · ${c.name} · ${Math.round(d)} m${dash.t > dash.limit ? ' · late!' : ''}</small>`;
   else $('#dash').innerHTML = `${dash.t.toFixed(1)}s<small>${dash.i + 1}/${dash.cps.length} · ${c.name} · ${Math.round(d)} m${best ? ' · best ' + best.toFixed(1) + 's' : ''}</small>`;
@@ -4764,7 +4956,11 @@ const ACTS = [
   { k: 'bike', name: 'Ride your bike', d: 'Press B anywhere to call it.', at: null },
   { k: 'gw_keg', name: 'Greenwood Block Party', d: 'The whole street is out: kegs on the lawns, beer pong, music on the porches.', at: () => ({ x: -12, z: 878 }) },
   { k: 'gw_parm', name: 'Chicken parm run', d: 'The Supreme Chancellor of Greenwood has a delivery for Rubin, on his porch at the end of the street.', at: () => GW.chan && { x: GW.chan.x + Math.sin(GW.chan.face) * 3, z: GW.chan.z + Math.cos(GW.chan.face) * 3 } },
-  { k: 'beer', name: 'Grab a beer', d: 'Buy one at Rick’s or Charley’s, or hit the keg at the Frat Party. Water sobers you up.', at: () => landmarks["Rick's American Cafe"] },
+  { k: 'job_flyers', name: 'Quick cash: hand out flyers', d: 'Six stops around Maynard and State, $2 each. About a minute.', at: atInter(/Scorekeepers flyers/) },
+  { k: 'job_shovel', name: 'Quick cash: shovel walks', d: 'Five front walks on Greenwood, $3 each. About a minute.', at: atInter(/Shovel walks/) },
+  { k: 'job_cans', name: 'Quick cash: block party cleanup', d: 'Pick up 10 cans on Greenwood, $1 each.', at: atInter(/Clean up cans/) },
+  { k: 'net_offer', name: 'Recruiting night at Pizza House', d: 'Gilded Squirrel Partners is hiring. Impress three bankers for a $1,000 signing bonus. Go easy on the open bar.', go: () => { closeTodo(); leaveInsideNow(); enterRoom(ROOMS.list['Pizza House']); } },
+  { k: 'beer', name: 'Grab a beer', d: '$4 at Scorekeepers, or Rick’s, Charley’s, the Greenwood kegs, or the keg at the Frat Party. Water sobers you up.', at: () => landmarks["Rick's American Cafe"] },
   { k: 'shop', name: 'Visit real Ann Arbor businesses', d: 'Walk up to any storefront sign on State, South U or Main.', at: () => landmarks['Nickels Arcade'] || { x: -205, z: -235 } },
 ];
 function leaveInsideNow() { if (SHOOT.on) SHOOT.quit();
@@ -4775,7 +4971,8 @@ function goTo(p, msg) { if (!p) return; closeTodo(); fade(() => { leaveInsideNow
 function todoRows() {
   if (TODO.tab === 'in') {
     const rows = [{ name: "Rick's American Cafe", d: 'Wait in line or skip it for $20, then dance downstairs.', done: achieved.has("Got into Rick's"), go: () => goTo(RICKS.door && { x: RICKS.door.x + RICKS.at.nx * 2, z: RICKS.door.z + RICKS.at.nz * 2 }, "Rick's. Talk to the bouncer (E).") }];
-    for (const r of Object.values(ROOMS.list)) { if (!r.at || !r.name) continue; const nm = r.name.replace(/^the /, 'The ').replace(/ \(party\)$/, ' party (frat house)');
+    rows.push({ name: 'Scorekeepers', d: 'Skeeps: wait in the line on Maynard or skip it for $15. $4 beers and dancing on two levels.', done: achieved.has('Went into Scorekeepers'), go: () => goTo(SK.door && { x: SK.door.x + SK.at.nx * 2, z: SK.door.z + SK.at.nz * 2 }, 'Scorekeepers. Talk to the bouncer (E).') });
+    for (const r of Object.values(ROOMS.list)) { if (!r.at || !r.name || r.noList) continue; const nm = r.name.replace(/^the /, 'The ').replace(/ \(party\)$/, ' party (frat house)');
       rows.push({ name: nm, d: (ROOM_BLURB.find(([re]) => re.test(r.name)) || [0, ''])[1], done: achieved.has('Went into ' + r.name), go: () => { closeTodo(); leaveInsideNow(); enterRoom(r); } }); }
     return rows;
   }
@@ -5028,7 +5225,7 @@ async function boot() {
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     if (GD && store.get('mq.golfNew', 0) < 3 && !DID.has('golf_round')) { $('#newGolf').classList.remove('hide'); track('new_golf_popup_shown', {}); }
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { state: () => state, GW, stadiumH, closeTodo, leaveInsideNow, GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { state: () => state, GW, stadiumH, dash, ROOMS, enterRoom, RN, NET_Q, closeTodo, leaveInsideNow, GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
