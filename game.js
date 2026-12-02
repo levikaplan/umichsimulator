@@ -477,7 +477,7 @@ function golfHoled() {
   { const f = GOLF.flags[GOLF.hole]; if (f) f.scale.setScalar(1.6); } setTimeout(() => { GOLF.cam = null; if (GOLF.flags[GOLF.hole]) GOLF.flags[GOLF.hole].scale.setScalar(1); if (GOLF.on) golfCard(true); }, 2600);
 }
 function golfNext() { $('#golfCard').classList.add('hide'); if (state === 'golfcard') state = 'play'; const n = GOLF.card.findIndex((v, i) => v == null && i > GOLF.hole); const nx = n >= 0 ? n : GOLF.card.findIndex(v => v == null);
-  if (nx < 0) { const tot = GOLF.card.reduce((a, v) => a + v, 0), par = GD.holes.reduce((a, h) => a + h.par, 0), dd = tot - par; toast(`Round complete! You shot ${tot} (${dd === 0 ? 'even par' : dd > 0 ? '+' + dd : dd}) at the U-M Golf Course.`, 7); act('golf_18'); achieved.add('Played 18 at U-M'); store.set('mq.ach', [...achieved]); golfQuit(); return; }
+  if (nx < 0) { const tot = GOLF.card.reduce((a, v) => a + v, 0), par = GD.holes.reduce((a, h) => a + h.par, 0), dd = tot - par; toast(`Round complete! You shot ${tot} (${dd === 0 ? 'even par' : dd > 0 ? '+' + dd : dd}) at the U-M Golf Course.`, 7); ricRound(tot); act('golf_18'); achieved.add('Played 18 at U-M'); store.set('mq.ach', [...achieved]); golfQuit(); return; }
   golfHole(nx); }
 function golfCard(after) {
   const t = $('#gcTable'), H = GD.holes; let html = '';
@@ -1073,6 +1073,9 @@ function buildBuildings() {
       else { roofType = 1; rh = Math.min(3.6, Math.sqrt(area) * 0.17); }
       wh = Math.max(3, h - rh * 0.35); h = wh + rh;
     }
+    if (gwHouse(cx, cz, area) && area >= 40) { const ob = obb(f); if (ob && ob.hw < 10) {
+      if (!(o && roofType && rh > 1.5)) { o = ob; const rd = gwDist(cx, cz), tx = rd.x - cx, tz = rd.z - cz, along = Math.abs(o.ux * tx + o.uz * tz) / (Math.hypot(tx, tz) || 1); if (along < 0.5) o = { cx: o.cx, cz: o.cz, ux: -o.uz, uz: o.ux, hl: o.hw, hw: o.hl, area: o.area }; roofType = 1; }
+      if (area < 60) { wh = 2.9; rh = 1.6; } else { wh = clamp(wh, 5.4, 7.0); rh = clamp(rh || 3.4, 2.8, Math.min(4.4, o.hw * 0.95)); } h = wh + rh; } }
     let imgC = null;
     if (Lr && Lr[5]) { const r = Lr[5] >> 16 & 255, g = Lr[5] >> 8 & 255, bb = Lr[5] & 255; if (!(g > r + 12 && g > bb + 8)) imgC = new THREE.Color(Lr[5]); }
     bStyle[bi] = { st, wallC, ch, name, kind, wh };
@@ -2570,23 +2573,29 @@ function buildGreenwood() {
   const g = new THREE.Group(); scene.add(g); GW.grp = g; const gy = (x, z) => stadiumH(x, z);
   const wood = L(0xf4f2ec), deckM = L(0x8a7a6a), stepM = L(0x9b9b96);
   GW.porches = [];
-  for (let bi = 0; bi < D.B.length; bi++) { const b = D.B[bi], f = b.slice(6), n = f.length / 2; if (n < 3) continue; const [cx, cz] = centroid(f), area = Math.abs(ringArea(f)); if (!gwHouse(cx, cz, area) || area < 40) continue;
+  const roofM = L(0x3f454c), doorM = L(0x3a2a22), lattice = L(0xe9e6de);
+  for (let bi = 0; bi < D.B.length; bi++) { const b = D.B[bi], f = b.slice(6), n = f.length / 2; if (n < 3) continue; const [cx, cz] = centroid(f), area = Math.abs(ringArea(f)); if (!gwHouse(cx, cz, area) || area < 65) continue;
     const onPack = gwDist(cx, cz, GW_PACK).d < gwDist(cx, cz).d - 4, road = onPack ? GW_PACK : GW_ROAD;
-    // the porch goes on the wall that faces the street
-    let best = null; for (let k = 0; k < n; k++) { const ax = f[2 * k], az = f[2 * k + 1], bx = f[2 * ((k + 1) % n)], bz = f[2 * ((k + 1) % n) + 1], len = Math.hypot(bx - ax, bz - az); if (len < 3.5) continue;
+    let best = null; for (let k = 0; k < n; k++) { const ax = f[2 * k], az = f[2 * k + 1], bx = f[2 * ((k + 1) % n)], bz = f[2 * ((k + 1) % n) + 1], len = Math.hypot(bx - ax, bz - az); if (len < 4) continue;
       const mx = (ax + bx) / 2, mz = (az + bz) / 2; let nx = (bz - az) / len, nz = -(bx - ax) / len; if ((mx - cx) * nx + (mz - cz) * nz < 0) { nx = -nx; nz = -nz; }
-      const q = gwDist(mx, mz, road), facing = ((q.x - mx) * nx + (q.z - mz) * nz) / Math.max(0.1, q.d); const sc = q.d - facing * 6; if (facing > 0.5 && (!best || sc < best.sc)) best = { sc, mx, mz, nx, nz, len, ux: (bx - ax) / len, uz: (bz - az) / len, bi }; }
+      const q = gwDist(mx, mz, road), facing = ((q.x - mx) * nx + (q.z - mz) * nz) / Math.max(0.1, q.d); if (q.d > 16) continue; const sc = q.d - facing * 6 - len * 0.2; if (facing > 0.6 && (!best || sc < best.sc)) best = { sc, mx, mz, nx, nz, len, ux: (bx - ax) / len, uz: (bz - az) / len, bi }; }
     if (!best) continue; GW.porches.push(best);
-    const W = Math.min(best.len * 0.85, 7.5), Dp = 2.3, px = best.mx + best.nx * Dp / 2, pz = best.mz + best.nz * Dp / 2, y0 = gy(px, pz), rot = Math.atan2(best.ux, best.uz) + Math.PI / 2;
+    const W = Math.min(best.len - 0.4, 7.2), Dp = 2.4, px = best.mx + best.nx * Dp / 2, pz = best.mz + best.nz * Dp / 2, y0 = gy(px, pz), DK = 0.62;
     const pg = new THREE.Group(); pg.position.set(px, y0, pz); pg.rotation.y = Math.atan2(best.nx, best.nz); g.add(pg);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(W, 0.18, Dp), deckM); deck.position.y = 0.6; pg.add(deck);
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(W, 0.55, Dp - 0.1), wood); skirt.position.y = 0.27; pg.add(skirt);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.14, Dp + 0.35), L(0x4a4f55)); roof.position.set(0, 3.25, 0.1); roof.rotation.x = 0.12; pg.add(roof);
-    const nP = W > 5 ? 4 : 3; for (let i = 0; i < nP; i++) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.6, 0.16), wood); post.position.set(-W / 2 + 0.15 + i * (W - 0.3) / (nP - 1), 1.95, Dp / 2 - 0.12); pg.add(post); }
-    for (const sd of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.9, 0.08, 0.08), wood); rail.position.set(sd * (W / 4 + 0.45), 1.5, Dp / 2 - 0.12); pg.add(rail); }
-    for (let i = 0; i < 3; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 0.32), stepM); st.position.set(0, 0.1 + i * 0.2, Dp / 2 + 0.85 - i * 0.3); pg.add(st); }
-    best.top = { x: best.mx + best.nx * 1.0, z: best.mz + best.nz * 1.0, y: y0 + 0.69, face: Math.atan2(best.nx, best.nz) };
-    best.yard = { x: best.mx + best.nx * 5, z: best.mz + best.nz * 5 };
+    const bx = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); pg.add(o); return o; };
+    bx(W, 0.12, Dp, 0, DK - 0.06, 0, deckM); bx(W, DK - 0.12, Dp - 0.06, 0, (DK - 0.12) / 2, 0, lattice);
+    // shed roof: meets the wall at 3.5 m, drops to 3.0 m over the posts, small overhang
+    const RD = Dp + 0.45, back = 3.5, front = 2.95, ang = Math.atan2(back - front, RD); const rf = bx(W + 0.35, 0.12, Math.hypot(RD, back - front), 0, (back + front) / 2, -Dp / 2 + RD / 2, roofM); rf.rotation.x = ang;
+    bx(W + 0.1, 0.24, 0.16, 0, front - 0.06, Dp / 2 - 0.12, wood); // beam over the posts
+    const nP = W > 5.5 ? 4 : 3; for (let i = 0; i < nP; i++) bx(0.18, front - DK - 0.1, 0.18, -W / 2 + 0.16 + i * (W - 0.32) / (nP - 1), DK + (front - DK - 0.1) / 2, Dp / 2 - 0.12, wood);
+    // railings each side of the steps and along both ends: top rail, bottom rail, a slatted panel
+    const rail = (len, x, z, ry) => { const r1 = bx(len, 0.07, 0.07, x, DK + 0.88, z, wood), r2 = bx(len, 0.06, 0.06, x, DK + 0.12, z, wood), pn = bx(len, 0.7, 0.025, x, DK + 0.5, z, lattice); for (const o of [r1, r2, pn]) o.rotation.y = ry; };
+    const sideL = (W - 1.7) / 2; rail(sideL, -W / 2 + sideL / 2, Dp / 2 - 0.12, 0); rail(sideL, W / 2 - sideL / 2, Dp / 2 - 0.12, 0);
+    rail(Dp - 0.3, -W / 2 + 0.1, -0.05, Math.PI / 2); rail(Dp - 0.3, W / 2 - 0.1, -0.05, Math.PI / 2);
+    for (let i = 0; i < 3; i++) bx(1.6, 0.2, 0.34, 0, 0.1 + i * 0.2, Dp / 2 + 0.85 - i * 0.32, stepM);
+    bx(1.05, 2.1, 0.08, 0, DK + 1.05, -Dp / 2 + 0.04, doorM); bx(1.25, 0.12, 0.1, 0, DK + 2.16, -Dp / 2 + 0.05, wood);
+    best.top = { x: best.mx + best.nx * 1.15, z: best.mz + best.nz * 1.15, y: y0 + DK, face: Math.atan2(best.nx, best.nz) };
+    best.yard = { x: best.mx + best.nx * 5.5, z: best.mz + best.nz * 5.5 };
   }
   // the block party: kegs, red cups, beer pong, speakers, a banner over the street
   const kegM = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.8, roughness: 0.3 }), cupM = L(0xd0202a), tblM = L(0xeeeeee);
@@ -2617,14 +2626,22 @@ function buildGreenwood() {
   const spot = (pc, fx, fz) => pc ? { x: pc.top.x, z: pc.top.z, y: pc.top.y, face: pc.top.face } : { x: fx, z: fz, y: gy(fx, fz), face: 0 };
   { const s0 = spot(chanPorch, 117, 818); const m = makePerson({ build: 'classic', skin: 0xf1cfb4, hairStyle: 'short', hair: 0x6b4428, coat: NAVY, pants: 0x3a3f47, hat: 'none', scarf: true, mitten: MAIZE });
     m.position.set(s0.x, s0.y, s0.z); m.rotation.y = s0.face; g.add(m); GW.chan = { mesh: m, ...s0 };
-    const tag = nameSprite('Supreme Chancellor', 'of Greenwood'); tag.scale.set(3.4, 0.85, 1); tag.position.set(s0.x, s0.y + 2.6, s0.z); g.add(tag);
+    const tag = nameSprite('Supreme Chancellor', 'of Greenwood'); tag.scale.set(3.6, 0.9, 1); tag.position.set(s0.x + Math.sin(s0.face) * 1.9, s0.y + 3.55, s0.z + Math.cos(s0.face) * 1.9); tag.material.depthTest = false; tag.renderOrder = 5; g.add(tag); GW.chanTag = tag;
     interactables.push({ x: s0.x + Math.sin(s0.face) * 1.6, z: s0.z + Math.cos(s0.face) * 1.6, r: 2.6, label: 'Talk to the Supreme Chancellor of Greenwood', act: talkChancellor });
     landmarks['Supreme Chancellor of Greenwood'] = { x: s0.x, z: s0.z, minor: true }; }
   { const s1 = spot(rubinPorch, -6, 880); const m = makePerson({ build: 'classic', skin: 0xe8c3a0, hairStyle: 'short', hair: 0x1d1612, coat: 0x2f3a46, pants: 0x4a5a70, hat: 'maize', scarf: false, mitten: 0x1d1d1f });
     m.position.set(s1.x, s1.y, s1.z); m.rotation.y = s1.face; g.add(m); GW.rubin = { mesh: m, ...s1 };
-    const tag = nameSprite('Rubin', 'End of Greenwood'); tag.scale.set(2.6, 0.65, 1); tag.position.set(s1.x, s1.y + 2.55, s1.z); g.add(tag);
+    const tag = nameSprite('Rubin', 'End of Greenwood'); tag.scale.set(2.8, 0.7, 1); tag.position.set(s1.x + Math.sin(s1.face) * 1.9, s1.y + 3.5, s1.z + Math.cos(s1.face) * 1.9); tag.material.depthTest = false; tag.renderOrder = 5; g.add(tag); GW.rubinTag = tag;
     interactables.push({ x: s1.x + Math.sin(s1.face) * 1.6, z: s1.z + Math.cos(s1.face) * 1.6, r: 2.6, label: 'Talk to Rubin', act: talkRubin });
     landmarks['Rubin'] = { x: s1.x, z: s1.z, minor: true }; }
+  { const rp = porchAt(34, 824); if (rp) { const x = rp.yard.x + rp.nx * 0.6 + rp.ux * 0.3, z = rp.yard.z + rp.nz * 0.6 + rp.uz * 0.3, face = Math.atan2(rp.nx, rp.nz);
+      const m = makePerson({ build: 'classic', skin: 0xf0cdb0, hairStyle: 'short', hair: 0x3b2a20, coat: 0x1d1d1f, pants: 0x8a7a66, hat: 'navy', scarf: false, mitten: 0xffffff }); m.position.set(x, gy(x, z), z); m.rotation.y = face; g.add(m);
+      const cg = new THREE.Group(), sh = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 1.05, 6), L(0xc9ccd1)); sh.position.y = -0.52; cg.add(sh); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.14), L(0x2b2e33)); hd.position.set(0, -1.05, 0.05); cg.add(hd);
+      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.22, 6), L(0x111111)); gr.position.y = -0.08; cg.add(gr); cg.position.set(0, -0.3, 0.02); cg.rotation.x = 0.5; m.userData.elbows[0].add(cg);
+      GW.ric = { mesh: m, x, z, face, t: 0, line: 0 };
+      interactables.push({ x: x + Math.sin(face + Math.PI / 2) * 1.4, z: z + Math.cos(face + Math.PI / 2) * 1.4, r: 2.6, label: 'Talk to Ric', act: talkRic }); } }
+  // keep the crowd from standing on top of the named characters
+  for (const c of GW.crowd) for (const o of [GW.chan, GW.rubin, GW.ric]) { if (!o) continue; const dx = c.mesh.position.x - o.x, dz = c.mesh.position.z - o.z, dd = Math.hypot(dx, dz); if (dd < 4.5) { const k = (4.5 - dd + 0.5) / (dd || 1); const x = c.mesh.position.x + (dd ? dx : 1) * k, z = c.mesh.position.z + (dd ? dz : 0) * k; c.mesh.position.set(x, gy(x, z), z); } }
   landmarks['Greenwood Block Party'] = { x: 92, z: 826 };
 }
 function gwGiveParm(on) {
@@ -2645,6 +2662,21 @@ function talkRubin() {
   gwGiveParm(false); GW.fed = true; GW.chanCool = 20; GW.rubinT = 6; GW.rubinLine = 0; GW.rubinAt = performance.now(); toast('Rubin: “Gahhh, is that chicken parm?”', 3.2); act('gw_parm'); setCash(cash + 10);
   if (!achieved.has('Chicken parm delivered')) { achieved.add('Chicken parm delivered'); store.set('mq.ach', [...achieved]); }
 }
+const RIC_LINES = [
+  'Ric: “You golf? I’m out at the U-M course every week. Best round I’ve ever had out there: a 68. Three under.”',
+  'Ric: “Riggs’ swing? Completely trash. Looks like he’s trying to kill a snake with a rake.”',
+  'Ric: “The 4th green breaks way more than it looks. Don’t say I never told you anything.”',
+  'Ric: “Riggs asked me for a lesson once. I told him to start by putting the club down. Forever.”'];
+function talkRic() { act('ric_talk'); const R = GW.ric; R.talkT = 3.5; const best = store.get('mq.golfBest', 0);
+  if (achieved.has('Beat Ric’s 68')) return toast(`Ric: “${best} at U-M? Yeah, I heard. Lucky bounces. Rematch next weekend.”`, 5);
+  if (R.line === 0) { R.line = 1; toast(RIC_LINES[0], 5.5); return; }
+  if (R.line === 1) { R.line = 2; const i = MISSIONS.findIndex(m => m.id === 'ric68'); if (i >= 0 && !mState.done.includes('ric68')) { mState.cur = i; mState.step = 0; mState.n = 0; mSave(); drawMission(); }
+    toast('Ric: “Think you can beat my 68? Go play 18 at the U-M Golf Course. Shoot 67 or better and you can talk.”  New mission: Beat Ric’s 68', 6.5); return; }
+  toast(RIC_LINES[1 + ((R.line++ - 2) % 3)], 5);
+}
+function ricRound(tot) { const b = store.get('mq.golfBest', 0); if (!b || tot < b) store.set('mq.golfBest', tot);
+  if (tot < 68) { if (!achieved.has('Beat Ric’s 68')) { achieved.add('Beat Ric’s 68'); store.set('mq.ach', [...achieved]); } missionEvent('ric_beat'); setTimeout(() => toast(`You shot ${tot}. That beats Ric’s 68! Go rub it in on Greenwood.`, 6), 7500); }
+  else if (tot === 68) setTimeout(() => toast('68. You tied Ric. He will never let that go.', 5), 7500); }
 function updateGreenwood(dt) {
   if (!GW.built) return; const d = Math.hypot(me.pos.x - 90, me.pos.z - 840), near = d < 300; GW.grp.visible = near; if (!near) return;
   if (GW.chanCool > 0) GW.chanCool -= dt; if (GW.rubinT > 0) { GW.rubinT -= dt; if (GW.rubinLine === 0 && performance.now() - GW.rubinAt > 2800) { GW.rubinLine = 1; toast('Rubin: “Yup, you can just tell the way that thing’s crispin.”', 5); } }
@@ -2652,6 +2684,12 @@ function updateGreenwood(dt) {
   for (const [o, k] of [[GW.chan, 'c'], [GW.rubin, 'r']]) { if (!o) continue; const dd = Math.hypot(me.pos.x - o.x, me.pos.z - o.z); if (dd > 60) continue;
     const want = dd < 7 ? Math.atan2(me.pos.x - o.x, me.pos.z - o.z) : o.face; let a = want - o.mesh.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); o.mesh.rotation.y += a * Math.min(1, dt * 4);
     animatePerson(o.mesh, 0, dt, k === 'r' && GW.rubinT > 0 ? 'celebrate' : 'walk'); }
+  for (const [tg, o] of [[GW.chanTag, GW.chan], [GW.rubinTag, GW.rubin]]) if (tg && o) tg.visible = Math.hypot(me.pos.x - o.x, me.pos.z - o.z) < 28;
+  const R = GW.ric; if (R && d < 160) { if (R.talkT > 0) { R.talkT -= dt; const want = Math.atan2(me.pos.x - R.x, me.pos.z - R.z); let a = want - R.mesh.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); R.mesh.rotation.y += a * Math.min(1, dt * 5); animatePerson(R.mesh, 0, dt, 'walk'); }
+    else { let a = R.face - R.mesh.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); R.mesh.rotation.y += a * Math.min(1, dt * 5);
+      R.t = (R.t + dt) % 4.2; const t = R.t; // address, slow takeaway, fast downswing, hold the finish, reset
+      const k = t < 0.8 ? 0 : t < 1.9 ? -Math.sin((t - 0.8) / 1.1 * Math.PI / 2) : t < 2.2 ? -1 + (t - 1.9) / 0.3 * 2 : t < 3.3 ? 1 : 1 - (t - 3.3) / 0.9;
+      animatePerson(R.mesh, 0, dt, 'golf', k); } }
 }
 function buildNPCs() {
   const N = quality === 'high' ? 34 : 18;
@@ -4139,6 +4177,9 @@ const MISSIONS = [
     { txt: 'Ride the Blue Bus to North Campus', at: () => landmarks['Blue Bus · Central Campus'], ev: 'bus' },
     { txt: 'Ace Fishbowl trivia (3 or more right) at Angell Hall', at: () => ({ x: -190, z: 40 }), ev: 'trivia' },
   ], reward: 'Web-slinger, bus rider, trivia whiz. Ann Arbor’s friendly neighborhood Wolverine.' },
+  { id: 'ric68', title: 'Beat Ric’s 68', steps: [
+    { txt: 'Play 18 at the U-M Golf Course and shoot 67 or better', at: () => landmarks['U-M Golf Course'], ev: 'ric_beat' },
+  ], reward: 'Ric has to buy at Rick’s. He says he will. He won’t.' },
 ];
 const mState = Object.assign({ done: [], cur: 0, step: 0, n: 0 }, store.get('mq.missions', {}));
 function mSave() { store.set('mq.missions', mState); }
@@ -4987,7 +5028,7 @@ async function boot() {
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     if (GD && store.get('mq.golfNew', 0) < 3 && !DID.has('golf_round')) { $('#newGolf').classList.remove('hide'); track('new_golf_popup_shown', {}); }
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { state: () => state, closeTodo, leaveInsideNow, GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { state: () => state, GW, stadiumH, closeTodo, leaveInsideNow, GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
