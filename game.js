@@ -427,7 +427,8 @@ function demH(x, z) { // metres above the lowest point of the course, bilinear f
   const i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j, A = m.a, w = m.w;
   return ((A[j * w + i] * (1 - fx) + A[j * w + i + 1] * fx) * (1 - fz) + (A[(j + 1) * w + i] * (1 - fx) + A[(j + 1) * w + i + 1] * fx) * fz) / 10;
 }
-function slopeAt(x, z) { const e = 0.5; return [(courseH(x + e, z) - courseH(x - e, z)) / (2 * e), (courseH(x, z + e) - courseH(x, z - e)) / (2 * e)]; }
+function slopeAt(x, z) { const e = 1.6; // wide enough to smooth the 4 m LiDAR cells so the slope (and the arrows) don't jump at cell edges
+  return [(courseH(x + e, z) - courseH(x - e, z)) / (2 * e), (courseH(x, z + e) - courseH(x, z - e)) / (2 * e)]; }
 function playsLike(d, tx, tz) { return d + (courseH(tx, tz) - courseH(GOLF.ball.x, GOLF.ball.z)) * 0.9; }
 function bounceIn(x, z) { const f = GD.courseF, n = f.length / 2; let best = null, bd = 1e9;
   for (let i = 0, j = n - 1; i < n; j = i++) { const ax = f[2 * j], az = f[2 * j + 1], bx = f[2 * i], bz = f[2 * i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(qx - x, qz - z); if (d < bd) { bd = d; best = [qx, qz]; } }
@@ -584,6 +585,7 @@ function golfHit(pw, path) {
     err = gauss() * c[4] * (mouse ? 0.35 : 1) * (lie === 'rough' ? 1.4 : lie === 'bunker' ? 1.8 : 1) * (pw > 0.97 ? 1.8 : 1) * Math.PI / 180 - 0.25 * pR;
     curve = -0.55 * pR * dist * (0.6 + 0.4 * c[4] / 3.2); }
   const a = GOLF.aim + err, Rx = -Math.cos(a), Rz = Math.sin(a);
+  if (putt && lie === 'green' && pw > 0.2 && pw < 0.9) dist = puttPace(a) * (1 + gauss() * 0.025); // forgiving pace: any reasonable stroke is cleaned up to die just past the hole, so the read and the aim are the skill
   if (!putt) for (let k = 0; k < 2; k++) { const lx = b.x + Math.sin(a) * dist + Rx * curve, lz = b.z + Math.cos(a) * dist + Rz * curve; dist = Math.max(dist * 0.6, dist - (courseH(lx, lz) - courseH(b.x, b.z)) * 0.45); }
   const land = new THREE.Vector3(b.x + Math.sin(a) * dist + Rx * curve, 0, b.z + Math.cos(a) * dist + Rz * curve); land.y = courseH(land.x, land.z) + 0.25;
   GOLF.fly = { from: b.clone(), land, a: a - Math.atan2(2 * curve, Math.max(dist, 1)), a0: a, dist, curve, Rx, Rz, apex, roll, putt, pw, lf: c[2], fromLie: lie, t: 0, T: putt ? Math.max(0.6, dist / 3.2) : 0.9 + dist / 85, stage: putt ? 'roll' : 'air' };
@@ -592,6 +594,11 @@ function golfHit(pw, path) {
   GOLF.hideMe = false;
   GOLF.phase = 'fly'; GOLF.lock = true; GOLF.aimLine.visible = false; GOLF.ring.visible = false;
 }
+function puttPace(a) { // bisect the start speed whose roll (real slope, same physics as the putt) finishes ~0.45 m past the hole, measured along the ball-to-pin line
+  const b = GOLF.ball, [px, pz] = GD.holes[GOLF.hole].pin, D = Math.hypot(px - b.x, pz - b.z) || 1, ux = (px - b.x) / D, uz = (pz - b.z) / D, fr = ROLLFR.green, goal = D + 0.45;
+  const run = v0 => { const F = { px: b.x, pz: b.z, vx: Math.sin(a) * v0, vz: Math.cos(a) * v0 }; for (let i = 0; i < 1500; i++) { const r = rollStep(F, 1 / 60); if (r) break; } return (F.px - b.x) * ux + (F.pz - b.z) * uz; };
+  let lo = 0.2, hi = Math.sqrt(2 * fr * goal) * 2.2; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (run(m) < goal) lo = m; else hi = m; }
+  const v = (lo + hi) / 2; return v * v / (2 * fr); }
 const ROLLFR = { green: 0.62, fairway: 1.7, tee: 1.7, rough: 4.5, bunker: 14 };
 // Ball-turf impact, after the published golf-ball bounce models (Haake; Penner, "The run of a golf ball"): each impact keeps a fraction
 // of the vertical speed (coefficient of restitution), friction takes some horizontal speed, and backspin bites in proportion to how hard
@@ -845,20 +852,22 @@ function golfPose(dt) {
     else GOLF.pose = 0; }
   else if (GOLF.phase === 'fly' || GOLF.phase === 'rest') { GOLF.ftT = (GOLF.ftT || 0) + dt; GOLF.pose = GOLF.lastPutt ? Math.min(0.6, GOLF.ftT / 0.25 * 0.6) : Math.min(1, GOLF.ftT / 0.3); }
   else GOLF.pose = null; }
-function slopeArrows(dt) {
+function slopeArrows(dt) { // green-reading overlay: chevrons on a fixed 1.8 m grid pointing DOWNHILL (the way the ball will break), coloured and sized by how steep it is
   const show = GOLF.on && GOLF.phase === 'address' && GOLF.club === PUTTER && GOLF.lie === 'green';
   if (!show) { if (GOLF.arrows) GOLF.arrows.visible = false; return; }
   const b = GOLF.ball, h = GD.holes[GOLF.hole], key = GOLF.hole + ':' + Math.round(b.x) + ':' + Math.round(b.z);
-  if (!GOLF.arrows) { const sh = new THREE.Shape(); sh.moveTo(0, 0.32); sh.lineTo(0.2, 0); sh.lineTo(0.12, 0); sh.lineTo(0, 0.19); sh.lineTo(-0.12, 0); sh.lineTo(-0.2, 0); sh.closePath();
-    const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); GOLF.arrowG = g; GOLF.arrowM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }); GOLF.arrows = new THREE.Group(); scene.add(GOLF.arrows); }
+  if (!GOLF.arrows) { const sh = new THREE.Shape(); sh.moveTo(0, 0.34); sh.lineTo(0.26, 0.02); sh.lineTo(0.15, 0.02); sh.lineTo(0, 0.2); sh.lineTo(-0.15, 0.02); sh.lineTo(-0.26, 0.02); sh.closePath();
+    const g = new THREE.ShapeGeometry(sh); g.translate(0, -0.17, 0); g.rotateX(-Math.PI / 2); GOLF.arrowG = g; // tip ends up at -z; rotation.y = atan2(-dx, -dz) turns it to (dx, dz)
+    GOLF.arrowMs = [0xf4f8ff, 0xffe14a, 0xff9a2e, 0xff4d3a].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    GOLF.arrows = new THREE.Group(); scene.add(GOLF.arrows); }
   if (GOLF.arrowKey !== key) { GOLF.arrowKey = key; while (GOLF.arrows.children.length) GOLF.arrows.remove(GOLF.arrows.children[0]); GOLF.arrowList = [];
-    const g = holeGreen(GOLF.hole), cx = (b.x + h.pin[0]) / 2, cz = (b.z + h.pin[1]) / 2, R = Math.max(6, pinDist() / 2 + 5);
-    for (let x = cx - R; x <= cx + R; x += 1.6) for (let z = cz - R; z <= cz + R; z += 1.6) { const jx = x + (hash(x * 3 + z) - 0.5) * 0.6, jz = z + (hash(z * 5 - x) - 0.5) * 0.6; if (!g || !pip(g, jx, jz)) continue; if (Math.hypot(jx - b.x, jz - b.z) < 0.6 || Math.hypot(jx - h.pin[0], jz - h.pin[1]) < 0.5) continue;
-      const [gx, gz] = slopeAt(jx, jz), m = Math.hypot(gx, gz); if (m < 0.003) continue; const dx = -gx / m, dz = -gz / m;
-      const a = new THREE.Mesh(GOLF.arrowG, GOLF.arrowM); a.rotation.y = Math.atan2(dx, dz); const sc = 0.7 + Math.min(1, m / 0.03) * 0.8; a.scale.setScalar(sc); GOLF.arrows.add(a); GOLF.arrowList.push({ a, x: jx, z: jz, dx, dz, sp: 0.25 + Math.min(1, m / 0.03) * 0.6, ph: hash(jx + jz * 7) }); } }
+    const g = holeGreen(GOLF.hole), cx = (b.x + h.pin[0]) / 2, cz = (b.z + h.pin[1]) / 2, R = Math.max(7, pinDist() / 2 + 6), S = 1.8;
+    for (let x = Math.floor((cx - R) / S) * S; x <= cx + R; x += S) for (let z = Math.floor((cz - R) / S) * S; z <= cz + R; z += S) { if (!g || !pip(g, x, z)) continue; if (Math.hypot(x - b.x, z - b.z) < 0.8 || Math.hypot(x - h.pin[0], z - h.pin[1]) < 0.7) continue;
+      const [gx, gz] = slopeAt(x, z), m = Math.hypot(gx, gz); if (m < 0.004) continue; const dx = -gx / m, dz = -gz / m, lv = m < 0.01 ? 0 : m < 0.02 ? 1 : m < 0.03 ? 2 : 3;
+      const a = new THREE.Mesh(GOLF.arrowG, GOLF.arrowMs[lv]); a.rotation.y = Math.atan2(-dx, -dz); a.scale.setScalar(0.75 + Math.min(1, m / 0.035) * 0.75); a.renderOrder = 3; GOLF.arrows.add(a);
+      GOLF.arrowList.push({ a, x, z, dx, dz, sp: 0.35 + Math.min(1, m / 0.035) * 0.8 }); } }
   GOLF.arrows.visible = true; const t = performance.now() / 1000;
-  for (const o of GOLF.arrowList) { const f = (t * o.sp + o.ph) % 1, x = o.x + o.dx * (f - 0.5) * 1.2, z = o.z + o.dz * (f - 0.5) * 1.2; o.a.position.set(x, courseH(x, z) + 0.19, z); }
-  GOLF.arrowM.opacity = 0.55;
+  for (const o of GOLF.arrowList) { const f = (t * o.sp) % 1, x = o.x + o.dx * (f - 0.5) * 0.9, z = o.z + o.dz * (f - 0.5) * 0.9; o.a.position.set(x, courseH(x, z) + 0.21, z); } // all chevrons march together downhill, like water running off the green
 }
 function golfUI() {
   const h = GD.holes[GOLF.hole], c = CLUBS[GOLF.club], putt = GOLF.club === PUTTER, d = pinDist();
@@ -867,8 +876,8 @@ function golfUI() {
   const mid = `${putt || GOLF.lie === 'green' ? Math.round(d * 3.28) + ' ft' : Math.round(d * YD) + ' yds' + plT} to the pin · ${GOLF.lie[0].toUpperCase() + GOLF.lie.slice(1)}` + (GOLF.phase === 'walk' ? (GOLF.mode === 'cart' ? ' · driving to your ball' : ` · walk to your ball, follow the yellow beam (${Math.round(Math.hypot(me.pos.x - GOLF.ball.x, me.pos.z - GOLF.ball.z))} m)`) : GOLF.phase === 'address' ? ' · ready, swing on the pad' : '');
   if ($('#gTop').textContent !== top) $('#gTop').textContent = top; if ($('#gMid').textContent !== mid) $('#gMid').textContent = mid;
   { const fb = GOLF.lie === 'green' ? null : greenFB(); let t = fb ? `Front ${Math.round(fb.f * YD)} · Pin ${Math.round(d * YD)} · Back ${Math.round(fb.b * YD)} yds` : '';
-    if (false) { const mx = (GOLF.ball.x + h.pin[0]) / 2, mz = (GOLF.ball.z + h.pin[1]) / 2, [gx, gz] = slopeAt(mx, mz), a = GOLF.aim, along = gx * Math.sin(a) + gz * Math.cos(a), cross = -(gx * -Math.cos(a) + gz * Math.sin(a));
-      t = `Read: ${Math.abs(along) < 0.003 ? 'flat' : along > 0 ? 'uphill ' + (along * 100).toFixed(1) + '%' : 'downhill ' + (-along * 100).toFixed(1) + '%'} · ${Math.abs(cross) < 0.003 ? 'straight' : 'breaks ' + (cross > 0 ? 'right' : 'left') + ' (' + (Math.abs(cross) * 100).toFixed(1) + '% side slope)'}`; } if ($('#gDist').textContent !== t) $('#gDist').textContent = t; if ($('#gLast').textContent !== (GOLF.last || '')) $('#gLast').textContent = GOLF.last || ''; }
+    if (GOLF.lie === 'green' && GOLF.club === PUTTER && GOLF.phase === 'address') { let gx = 0, gz = 0; for (const f of [0.25, 0.5, 0.75]) { const q = slopeAt(GOLF.ball.x + (h.pin[0] - GOLF.ball.x) * f, GOLF.ball.z + (h.pin[1] - GOLF.ball.z) * f); gx += q[0] / 3; gz += q[1] / 3; } const a = Math.atan2(h.pin[0] - GOLF.ball.x, h.pin[1] - GOLF.ball.z), along = gx * Math.sin(a) + gz * Math.cos(a), cross = -(gx * -Math.cos(a) + gz * Math.sin(a));
+      t = `Arrows run downhill (white gentle → red steep) · Putt: ${Math.abs(along) < 0.003 ? 'flat' : along > 0 ? 'uphill ' + (along * 100).toFixed(1) + '%' : 'downhill ' + (-along * 100).toFixed(1) + '%'} · ${Math.abs(cross) < 0.003 ? 'straight' : 'breaks ' + (cross > 0 ? 'left to right' : 'right to left') + ' (' + (Math.abs(cross) * 100).toFixed(1) + '% side slope)'}`; } if ($('#gDist').textContent !== t) $('#gDist').textContent = t; if ($('#gLast').textContent !== (GOLF.last || '')) $('#gLast').textContent = GOLF.last || ''; }
   if (HM.open && (HM.tick = (HM.tick || 0) + 1) % 6 === 0) drawHoleMap();
   const cl = putt ? 'Putter' : `${c[0]} · ${c[1]} yds`; if ($('#gClub').textContent !== cl) $('#gClub').textContent = cl;
 
