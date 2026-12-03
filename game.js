@@ -218,11 +218,27 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.93), dust * 0.5);`)
   };
   return mat;
 }
-function enhanceWall(mat) {
+function enhanceWall(mat, mask) {
+  const glass = mask && TIER !== 'low';
   mat.onBeforeCompile = sh => {
     wpInject(sh);
+    if (glass) { sh.uniforms.uGlass = { value: mask }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGlass;\nconst vec3 WZEN = ' + c3(C(0x7f9cc0)) + ', WHOR = ' + c3(FOG) + ', WSUN = ' + c3(C(0xffd6a8)) + ';'); }
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(-0.1, 2.4, vGWP.y)) * (0.93 + 0.1 * fbmg(vec2(vGWP.x + vGWP.z, vGWP.y * 0.35) * 0.5));`);
+diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(-0.1, 2.4, vGWP.y)) * (0.93 + 0.1 * fbmg(vec2(vGWP.x + vGWP.z, vGWP.y * 0.35) * 0.5));` + (glass ? `
+float gm = texture2D(uGlass, vMapUv).r;
+diffuseColor.rgb *= 1.0 - 0.3 * gm;` : ''));
+    if (glass) sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+if (gm > 0.01) {
+  vec3 Vv = normalize(vViewPosition); vec3 Rv = reflect(Vv, normal); vec3 Rw = normalize((vec4(Rv, 0.0) * viewMatrix).xyz);
+  float fres = 0.06 + 0.94 * pow(1.0 - clamp(dot(-Vv, normal), 0.0, 1.0), 5.0);
+  vec3 sky = mix(WHOR, WZEN, pow(clamp(Rw.y, 0.0, 1.0), 0.5));
+  sky = mix(sky * vec3(0.28, 0.29, 0.32), sky, smoothstep(0.02, 0.4, Rw.y + (fbmg(vGWP.xz * 0.05 + Rw.xz * 3.0) - 0.5) * 0.2)); // street and buildings opposite
+  float sunL = clamp(dot(reflectedLight.directDiffuse, vec3(0.3333)) * 4.0, 0.0, 1.0);
+  vec3 refl = sky * (0.07 + 0.55 * fres) + WSUN * pow(max(dot(Rw, GSUN), 0.0), 900.0) * 14.0 * sunL;
+  vec2 bay = floor(vMapUv * 2.0); float lit = step(0.8, h2g(bay + floor(vGWP.y / 40.0)));
+  vec3 room = vec3(1.0, 0.72, 0.42) * lit * 0.22 * (0.6 + 0.4 * h2g(bay + 9.0));
+  reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, reflectedLight.directDiffuse * 0.75 + refl + room, gm);
+}`);
   };
   return mat;
 }
@@ -1078,7 +1094,12 @@ function facadeTex(kind) {
   }
   ng.putImageData(nd, 0, 0);
   const normal = new THREE.CanvasTexture(nc); normal.wrapS = normal.wrapT = THREE.RepeatWrapping; normal.anisotropy = MAX_ANISO;
-  return { map, normal };
+  // glass mask (panes are painted at height 60): drives sky reflections, sun glints and lit rooms in the wall shader
+  const mc = document.createElement('canvas'); mc.width = mc.height = S / 2; const mg = mc.getContext('2d'); const md = mg.createImageData(S / 2, S / 2);
+  for (let y = 0; y < S / 2; y++) for (let x = 0; x < S / 2; x++) { let n = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) if (Math.abs(hd[((y * 2 + a) * S + x * 2 + b) * 4] - 60) < 3) n++; const i = (y * S / 2 + x) * 4; md.data[i] = md.data[i + 1] = md.data[i + 2] = n * 63.75; md.data[i + 3] = 255; }
+  mg.putImageData(md, 0, 0);
+  const mask = new THREE.CanvasTexture(mc); mask.wrapS = mask.wrapT = THREE.RepeatWrapping;
+  return { map, normal, mask };
 }
 
 const MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy());
@@ -5446,7 +5467,7 @@ async function boot() {
     D = await res.json(); D.N = D.N.map(n => n === 'Delta Kappa Epsilon' ? 'Pi Kappa Alpha' : n === 'Delta Chi' ? 'Zeta Beta Tau' : n); NAMES = D.N; await loadGolf();
     await step(0.35, 'Plowing the roads…'); buildGround();
     await step(0.5, 'Raising 11,000 buildings…');
-    wallMats = { plain: enhanceWall(new THREE.MeshLambertMaterial({ vertexColors: true })) }; for (const [k, t] of Object.entries(FAC)) wallMats[k] = enhanceWall(new THREE.MeshLambertMaterial({ vertexColors: true, map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(0.9, 0.9) }));
+    wallMats = { plain: enhanceWall(new THREE.MeshLambertMaterial({ vertexColors: true })) }; for (const [k, t] of Object.entries(FAC)) wallMats[k] = enhanceWall(new THREE.MeshLambertMaterial({ vertexColors: true, map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(0.9, 0.9) }), t.mask);
     buildBuildings();
     for (const ch of chunks.values()) {
       for (const [k, a] of Object.entries(ch.wall)) if (!a.empty) { const m = new THREE.Mesh(a.geo(), wallMats[k] || wallMats.plain); m.castShadow = m.receiveShadow = true; ch.grp.add(m); }
