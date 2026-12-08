@@ -2965,6 +2965,68 @@ function updateGreenwood(dt) {
       animatePerson(R.mesh, 0, dt, 'golf', k); } }
 }
 
+// ---- Sammi's House on Cambridge Rd: a name sign over the house, a map pin, and Sammi on the front lawn with her TO problem set
+const SAMMI = { built: false, house: [636, 723], x: 641, z: 733.5, face: 0, q: [], n: 0, done: false, talkT: 0 };
+const SAMMI_Q = [ // [question, correct, wrong, wrong, why]
+  ['Pizza House has 30 people inside on average, and each one stays 1.5 hours. How many people walk in per hour?', '20 an hour', '45 an hour', '31.5 an hour', 'Little’s Law: 30 ÷ 1.5 = 20.'],
+  ['Order takes 2 min, making it takes 5 min, bagging takes 1 min, one worker each. What’s the bottleneck?', 'Making the pizza', 'Bagging, it’s the fastest', 'Ordering, it comes first', 'The slowest step sets the pace: 5 min a pizza, 12 an hour.'],
+  ['The make station can do 12 pizzas an hour and 9 an hour get ordered. What’s its utilization?', '75%', '133%', '25%', '9 ÷ 12 = 75%.'],
+  ['If the cost of placing an order goes up, what happens to the EOQ?', 'It goes up', 'It goes down', 'Nothing changes', 'Bigger batches, less often.'],
+  ['Utilization at the Skeeps door goes from 80% to 95%. What happens to the wait?', 'It gets way, way longer', 'About 15% longer', 'It gets shorter', 'Waits blow up as you get close to 100%.'],
+  ['Little’s Law is I = R × T. What’s T?', 'Flow time', 'Total revenue', 'Tuesday', 'How long one unit spends in the process.'],
+];
+function buildSammi() {
+  if (!D || !D.B) return; SAMMI.built = true; const g = new THREE.Group(); scene.add(g); SAMMI.grp = g;
+  // the house itself: the footprint on Cambridge Rd closest to SAMMI.house
+  let bi = -1, bd = 1e9; for (let i = 0; i < D.B.length; i++) { const f = D.B[i].slice(6); if (f.length < 6) continue; const [cx, cz] = centroid(f), d = Math.hypot(cx - SAMMI.house[0], cz - SAMMI.house[1]); if (d < bd) { bd = d; bi = i; } }
+  let hx = SAMMI.house[0], hz = SAMMI.house[1], top = 9;
+  if (bi >= 0 && bd < 10) { [hx, hz] = centroid(D.B[bi].slice(6)); const L = D.L && D.L[bi]; top = Math.max(D.B[bi][0] || 7, L ? L[3] || 0 : 0); }
+  const gy = (x, z) => stadiumH(x, z), y0 = gy(hx, hz);
+  const sign = nameSprite("Sammi's House"); sign.scale.set(6, 1.5, 1); sign.position.set(hx, y0 + top + 1.8, hz); sign.material.depthTest = false; sign.renderOrder = 5; g.add(sign); SAMMI.sign = sign;
+  // Sammi: long black hair, out on the front lawn with her laptop open
+  const x = SAMMI.x, z = SAMMI.z; SAMMI.face = Math.atan2(x - hx, z - hz) + 0.5;
+  const m = makePerson({ build: 'slim', skin: 0xf0d2bc, hairStyle: 'long', hair: 0x0e0c0c, coat: 0xe6e0d6, pants: 0x2a3140, hat: 'none', scarf: true, mitten: NAVY });
+  m.position.set(x, gy(x, z), z); m.rotation.y = SAMMI.face; g.add(m); SAMMI.mesh = m;
+  const lap = new THREE.Group(), lm = new THREE.MeshLambertMaterial({ color: 0xb9bdc3 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.22), lm); lap.add(base);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.015), lm); lid.position.set(0, 0.1, -0.11); lid.rotation.x = -0.25; lap.add(lid);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.19), new THREE.MeshBasicMaterial({ color: 0xdfe9f5, toneMapped: false })); scr.position.set(0, 0.1, -0.101); scr.rotation.x = -0.25; lap.add(scr);
+  const el = m.userData.elbows && m.userData.elbows[1]; if (el) { lap.position.set(-0.12, -0.38, 0.12); el.add(lap); }
+  const tag = nameSprite('Sammi', 'TO homework, due at midnight'); tag.scale.set(3.2, 0.8, 1); tag.position.set(x, gy(x, z) + 2.5, z); tag.material.depthTest = false; tag.renderOrder = 5; g.add(tag); SAMMI.tag = tag;
+  interactables.push({ x: x + Math.sin(SAMMI.face) * 1.3, z: z + Math.cos(SAMMI.face) * 1.3, r: 2.6, label: 'Talk to Sammi', act: talkSammi });
+  landmarks["Sammi's House"] = { x: hx, z: hz, icon: 'house' };
+  SAMMI.done = !!store.get('mq.sammiTO', 0);
+}
+function sammiChoice(body, opts) { // opts: [[label, fn], ...] up to 3
+  state = 'choice'; keys.clear(); if (document.exitPointerLock && locked()) document.exitPointerLock();
+  const btn = [$('#chLine'), $('#chSkip'), $('#chNo')]; $('#choiceT').textContent = 'Sammi · TO homework'; $('#choiceB').textContent = body;
+  btn.forEach((b, k) => { const o = opts[k]; b.style.display = o ? '' : 'none'; if (o) { b.textContent = o[0]; b.onclick = () => { closeChoice(); btn.forEach(q => q.style.display = ''); netRestore(); o[1](); }; } });
+  $('#choice').classList.remove('hide');
+}
+function sammiAsk() {
+  const q = SAMMI_Q[SAMMI.q[SAMMI.n]], order = [1, 2, 3].sort(() => Math.random() - 0.5);
+  sammiChoice(`Question ${SAMMI.n + 1} of 3. “${q[0]}”`, order.map(a => [q[a], () => {
+    if (a !== 1) { SAMMI.n = 0; act('sammi_wrong'); return toast(`Sammi: “Hmm, the answer key says ${q[1].toLowerCase()}. ${q[4]} …okay, maybe I should go to office hours.” Talk to her again to start over.`, 6.5); }
+    SAMMI.n++; if (SAMMI.n < 3) { toast(`Sammi: “${['Ohhh. Okay that actually makes sense.', 'Wait, you’re good at this.'][SAMMI.n - 1]} ${q[4]}”`, 3); return setTimeout(sammiAsk, 1200); }
+    SAMMI.done = true; store.set('mq.sammiTO', 1); act('sammi_to'); setCash(cash + 15);
+    if (!achieved.has('TO study buddy')) { achieved.add('TO study buddy'); store.set('mq.ach', [...achieved]); }
+    toast('Sammi: “Submitted! Three hours early, that’s a first. You’re officially my TO study buddy.” She Venmos you $15 for pizza.', 6);
+  }]));
+}
+function talkSammi() { SAMMI.talkT = 4; act('sammi_talk');
+  if (SAMMI.done) return toast(['Sammi: “Problem set’s in. Now I just have to survive the TO exam.”', 'Sammi: “If you ever need someone to explain Little’s Law at a party, I’m your girl now.”', 'Sammi: “Want to come inside? It is genuinely so cold out here.”'][Math.floor(Math.random() * 3)], 4.5);
+  sammiChoice('“Ugh. My TO problem set is due at midnight and the bottleneck is me. Are you any good at operations?”', [
+    ['“Sure, let’s do it.”', () => { SAMMI.q = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, 3); SAMMI.n = 0; sammiAsk(); }],
+    ['“What even is TO?”', () => toast('Sammi: “Technology and Operations. Ross. It’s basically how to make a line at Pizza House move faster. Talk to me again if you want to help.”', 6)],
+    ['“Good luck with that.”', () => toast('Sammi: “Wow. Thanks. Very helpful.”', 3)]]);
+}
+function updateSammi(dt) {
+  if (!SAMMI.built) return; const d = Math.hypot(me.pos.x - SAMMI.x, me.pos.z - SAMMI.z), near = d < 250; SAMMI.grp.visible = near; if (!near) return;
+  SAMMI.tag.visible = d < 28; SAMMI.sign.visible = d < 160; if (d > 60) return;
+  const want = d < 7 || SAMMI.talkT > 0 ? Math.atan2(me.pos.x - SAMMI.x, me.pos.z - SAMMI.z) : SAMMI.face; if (SAMMI.talkT > 0) SAMMI.talkT -= dt;
+  let a = want - SAMMI.mesh.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); SAMMI.mesh.rotation.y += a * Math.min(1, dt * 4); animatePerson(SAMMI.mesh, 0, dt, 'walk');
+}
+
 // ---- Scorekeepers ("Skeeps"), 310 Maynard: the line down the Maynard sidewalk, a bouncer, cheap drinks and dancing on two levels
 const SK = { at: null, line: [], slots: [], queued: -1, qT: 0, door: null, room: null };
 function buildScorekeepers(a) {
@@ -3196,7 +3258,7 @@ function talkTo(n) {
 }
 const _np = new THREE.Vector3();
 function updateNPCs(dt) {
-  updateGreenwood(dt);
+  updateGreenwood(dt); updateSammi(dt);
   if (deefCool > 0) deefCool -= dt;
   if (cookieT > 0) { cookieT -= dt; if (cookieT <= 0 && cookieHand) cookieHand.visible = false; }
   let best = null, bd = 2.6;
@@ -5009,6 +5071,7 @@ function drawMap() {
     for (const [n, p] of ents) {
       const x = sx(p.x), y = sz(p.z); if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue;
       g.fillStyle = p.minor ? '#fff' : '#ffcb05'; g.strokeStyle = '#00274c'; g.lineWidth = 2.5 * dpr; g.beginPath(); g.arc(x, y, (p.biz ? 4 : 6.5) * dpr, 0, 7); g.fill(); g.stroke();
+      if (p.icon === 'house') { const u = dpr; g.fillStyle = '#ffcb05'; g.beginPath(); g.arc(x, y, 11 * u, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#00274c'; g.beginPath(); g.moveTo(x - 7 * u, y - 0.5 * u); g.lineTo(x, y - 7 * u); g.lineTo(x + 7 * u, y - 0.5 * u); g.lineTo(x + 5 * u, y - 0.5 * u); g.lineTo(x + 5 * u, y + 6 * u); g.lineTo(x - 5 * u, y + 6 * u); g.lineTo(x - 5 * u, y - 0.5 * u); g.closePath(); g.fill(); g.fillStyle = '#ffcb05'; g.fillRect(x - 1.5 * u, y + 2 * u, 3 * u, 4 * u); }
       const lbl = p.label || n, tw = g.measureText(lbl).width + 12 * dpr, th = 20 * dpr;
       const spots = [[x - tw / 2, y - 12 * dpr - th], [x - tw / 2, y + 11 * dpr], [x + 11 * dpr, y - th / 2], [x - 11 * dpr - tw, y - th / 2]];
       MAPHITS.push({ r: [x - 9 * dpr, y - 9 * dpr, x + 9 * dpr, y + 9 * dpr], n, p, dpr });
@@ -5229,6 +5292,7 @@ const ACTS = [
   { k: 'bike', name: 'Ride your bike', d: 'Press B anywhere to call it.', at: null },
   { k: 'gw_keg', name: 'Greenwood Block Party', d: 'The whole street is out: kegs on the lawns, beer pong, music on the porches.', at: () => ({ x: -12, z: 878 }) },
   { k: 'gw_parm', name: 'Chicken parm run', d: 'The Supreme Chancellor of Greenwood has a delivery for Rubin, on his porch at the end of the street.', at: () => GW.chan && { x: GW.chan.x + Math.sin(GW.chan.face) * 3, z: GW.chan.z + Math.cos(GW.chan.face) * 3 } },
+  { k: 'sammi_to', name: 'Help Sammi with her TO homework', d: 'She’s on the front lawn of Sammi’s House with a problem set due at midnight.', at: () => SAMMI.built && { x: SAMMI.x + Math.sin(SAMMI.face) * 2, z: SAMMI.z + Math.cos(SAMMI.face) * 2 } },
   { k: 'job_flyers', name: 'Quick cash: hand out flyers', d: 'Six stops around Maynard and State, $2 each. About a minute.', at: atInter(/Scorekeepers flyers/) },
   { k: 'job_shovel', name: 'Quick cash: shovel walks', d: 'Five front walks on Greenwood, $3 each. About a minute.', at: atInter(/Shovel walks/) },
   { k: 'job_cans', name: 'Quick cash: block party cleanup', d: 'Pick up 10 cans on Greenwood, $1 each.', at: atInter(/Clean up cans/) },
@@ -5475,7 +5539,7 @@ async function boot() {
       ch.wall = ch.roof = null;
     }
     await step(0.66, 'Building the Big House…'); buildStadium();
-    await step(0.75, 'Landmarks…'); buildBurton(); buildLurie(); buildDiag(); buildGreekSigns(); buildNPCs(); buildGreenwood(); buildBusinesses(); buildFeatured(); buildGolf();
+    await step(0.75, 'Landmarks…'); buildBurton(); buildLurie(); buildDiag(); buildGreekSigns(); buildNPCs(); buildGreenwood(); buildSammi(); buildBusinesses(); buildFeatured(); buildGolf();
     // extra landmark positions from the data
     const addL = (label, re) => { const n = lookupNamed(re); if (n) landmarks[label] = edgePoint(n, n.x + 1, n.z + 60); };
     addL('Michigan Union', /^Michigan Union$/); addL('Hill Auditorium', /^Hill Auditorium$/); landmarks['Law Quad'] = { x: -86, z: 296 }; // inside the quad's courtyard addL('Crisler Center', /^Crisler Center$/);
@@ -5499,7 +5563,7 @@ async function boot() {
     note.textContent = ''; $('#loadwrap').classList.add('hide'); $('#mainmenu').classList.remove('hide');
     if (GD && store.get('mq.golfNew', 0) < 3 && !DID.has('golf_round')) { $('#newGolf').classList.remove('hide'); track('new_golf_popup_shown', {}); }
     track('game_loaded', { load_ms: Math.round(performance.now()), quality, tier: TIER, gfx: gfxPref, gpu: GPU_NAME.slice(0, 80), touch: TOUCH, webgl2: renderer.capabilities.isWebGL2 });
-    window.__mq = { GFX, TIER, sun, scene, camera, renderer, THREE, state: () => state, GW, stadiumH, dash, ROOMS, enterRoom, RN, NET_Q, closeTodo, leaveInsideNow, GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
+    window.__mq = { GFX, TIER, sun, scene, camera, renderer, THREE, state: () => state, GW, SAMMI, talkSammi, stadiumH, dash, ROOMS, enterRoom, RN, NET_Q, closeTodo, leaveInsideNow, GOLF, SWP, HM, smartAim, slopeAt, demH, bounceIn, rollStep, holeMapOpen, drawHoleMap, golfUpdate, golfBegin, golfChoice, golfSwing, golfHit, golfNext, golfHole, golfCard, courseH, golfLie, GD: () => GD, mapHits: () => MAPHITS, closeMap, inter: () => interactables, nearAct: () => nearAct, BIZ_AT_ALL: () => BIZ_AT, updateGame, TOUR, startDelivery, dash, FRONTS, SLED, FEED, squirrels, feedSquirrels, landmarks, ROOMS, enterRoom, exitRoom, RICKS, BIZ_AT, ricksChoice, joinLine, skipLine, enterRicks, exitRicks, startDash, dash, openRockPaint, closeRockPaint, npcs, deef, talkDeef, mState, audio, getPlay: () => play, players, nextPlay, cycleFF, rushState: rush, ready: true, trees: nt, solids: solids.length, teleport, cam, me, openMap, game, setupPlay, endGame, rush };
   } catch (err) {
     note.textContent = 'Could not start: ' + (err && err.message || err) + '. Try reloading or a newer browser.';
     console.error(err); window.__mq = { error: String(err) };
